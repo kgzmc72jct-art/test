@@ -101,6 +101,11 @@
   .cover-big { display: block; max-width: 70%; max-height: 320px; margin: 4px auto 14px; border-radius: 10px;
     box-shadow: 0 8px 24px rgba(0,0,0,.5); background: var(--chip); }
   .cover-big[hidden] { display: none; }
+  .covers { display: flex; gap: 10px; justify-content: center; align-items: flex-start; }
+  .covers .cover-big { max-width: 48%; max-height: 280px; margin: 4px 0 14px; }
+  .cover-slot { text-align: center; }
+  .cover-slot .cover-big { max-width: 100%; max-height: 220px; margin: 6px auto; }
+  .cover-slot button { width: 100%; margin-top: 6px; font-size: 14px; }
   #bkRate button:disabled { opacity: 1; }
   select { appearance: none; -webkit-appearance: none; }
   .game { margin-top: 12px; }
@@ -491,7 +496,10 @@
     <h2>Livre</h2>
     <span style="width:70px"></span>
   </div>
-  <img class="cover-big" id="bkCover" alt="Couverture" hidden>
+  <div class="covers">
+    <img class="cover-big" id="bkCover" alt="Couverture (recto)" hidden>
+    <img class="cover-big" id="bkBack" alt="4e de couverture (verso)" hidden>
+  </div>
   <div class="word-title" id="bkTitle"></div>
   <button class="fiche-sub" id="bkAuthor" type="button"></button>
   <div id="bkStatus"></div>
@@ -575,11 +583,21 @@
     <h2 id="bookFormTitle">Nouveau livre</h2>
     <button class="primary" id="bookFormSave">Enregistrer</button>
   </div>
-  <input type="file" id="bfCoverInput" accept="image/*" hidden>
-  <img class="cover-big" id="bfCoverImg" alt="Couverture" hidden>
-  <div class="actions" style="margin-top:0">
-    <button id="bfCoverBtn" type="button">📷 Photo de la couverture</button>
-    <button id="bfCoverDel" type="button" hidden>Retirer</button>
+  <div class="two">
+    <div class="cover-slot">
+      <label style="margin-top:0">Recto (couverture)</label>
+      <input type="file" id="bfCoverInput" accept="image/*" hidden>
+      <img class="cover-big" id="bfCoverImg" alt="Couverture (recto)" hidden>
+      <button id="bfCoverBtn" type="button">📷 Recto</button>
+      <button id="bfCoverDel" type="button" hidden>Retirer</button>
+    </div>
+    <div class="cover-slot">
+      <label style="margin-top:0">Verso (4e de couverture)</label>
+      <input type="file" id="bfBackInput" accept="image/*" hidden>
+      <img class="cover-big" id="bfBackImg" alt="4e de couverture (verso)" hidden>
+      <button id="bfBackBtn" type="button">📷 Verso</button>
+      <button id="bfBackDel" type="button" hidden>Retirer</button>
+    </div>
   </div>
   <label for="bfTitle">Titre</label>
   <input id="bfTitle" autocomplete="off" placeholder="ex. Mémoires d'Hadrien">
@@ -2127,16 +2145,26 @@ async function moveBio(oldKey, newKey, newName) {
 }
 
 // Colonnes « couverture » absentes (supabase-livres.sql pas réexécuté) : message clair
-const coverError = (e) => (/cover/i.test((e && e.message) || '') ? new Error('photo de couverture pas encore activée : réexécutez supabase-livres.sql dans Supabase (voir README)') : e);
-const coverPaths = (l) => [l && l.cover_path, l && l.cover_thumb].filter(Boolean);
+const coverError = (e) => (/cover|back_/i.test((e && e.message) || '') ? new Error('photos de couverture pas encore activées : réexécutez supabase-livres.sql dans Supabase (voir README)') : e);
+// Deux faces du livre : recto (couverture) et verso (4e de couverture)
+const SIDES = [
+  { key: 'cover', path: 'cover_path', thumb: 'cover_thumb', id: 'Cover', name: 'Recto' },
+  { key: 'back', path: 'back_path', thumb: 'back_thumb', id: 'Back', name: 'Verso' },
+];
+const sidePaths = (l, s) => [l && l[s.path], l && l[s.thumb]].filter(Boolean);
+const coverPaths = (l) => SIDES.flatMap((s) => sidePaths(l, s));
 
 // Réunit deux fiches livre : les extraits et mots de « src » passent sur « dst », puis « src » est supprimé
 async function mergeLivre(src, dst) {
   const fill = {};
   for (const f of ['year', 'started_on', 'finished_on', 'rating']) if (dst[f] == null && src[f] != null) fill[f] = src[f];
   if (!dst.review && src.review) fill.review = src.review;
-  const moveCover = !dst.cover_path && !!src.cover_path;
-  if (moveCover) { fill.cover_path = src.cover_path; fill.cover_thumb = src.cover_thumb; }
+  // Photos : celles de src passent sur dst quand dst n'en a pas, sinon elles sont supprimées
+  const dropPhotos = [];
+  for (const sd of SIDES) {
+    if (!dst[sd.path] && src[sd.path]) { fill[sd.path] = src[sd.path]; fill[sd.thumb] = src[sd.thumb]; }
+    else dropPhotos.push(...sidePaths(src, sd));
+  }
   if (Object.keys(fill).length) {
     const { data, error } = await sb.from(LIVRES).update({ ...fill, updated_at: new Date().toISOString() }).eq('id', dst.id).select().single();
     if (error) throw error;
@@ -2151,7 +2179,7 @@ async function mergeLivre(src, dst) {
   const { error } = await sb.from(LIVRES).delete().eq('id', src.id);
   if (error) throw error;
   livres = livres.filter((l) => l.id !== src.id);
-  if (!moveCover) await removeFiles(coverPaths(src));
+  await removeFiles(dropPhotos);
 }
 
 // Réunit deux fiches écrivain (même personne écrite de deux façons)
@@ -2209,32 +2237,36 @@ async function saveLivre(l, f) {
     // Les champs laissés vides n'effacent pas ce que l'autre fiche contenait déjà
     const keep = Object.fromEntries(Object.entries(meta).filter(([, v]) => v != null && v !== ''));
     const before = livreById(twin.id) || twin;
-    if (f.cover) {
-      const p = await uploadPhoto(f.cover);
-      Object.assign(keep, { cover_path: p.image_path, cover_thumb: p.thumb_path });
+    for (const sd of SIDES) {
+      if (!f[sd.key]) continue;
+      const p = await uploadPhoto(f[sd.key]);
+      Object.assign(keep, { [sd.path]: p.image_path, [sd.thumb]: p.thumb_path });
     }
     const { data, error } = await sb.from(LIVRES).update({ ...keep, updated_at: new Date().toISOString() }).eq('id', twin.id).select().single();
     if (error) throw coverError(error);
-    if (f.cover) await removeFiles(coverPaths(before));
+    for (const sd of SIDES) if (f[sd.key]) await removeFiles(sidePaths(before, sd));
     upsertLocal(livres, data);
     await syncLibrary();
     if (oldAuteur !== auteur_id) await pruneLib(null, oldAuteur);
     return data;
   }
   const row = { ...meta, title: f.title, title_key: titleKey(f.title), auteur_id };
-  let uploaded = [];
-  if (f.cover === null) Object.assign(row, { cover_path: null, cover_thumb: null });
-  else if (f.cover) {
-    const p = await uploadPhoto(f.cover);
-    Object.assign(row, { cover_path: p.image_path, cover_thumb: p.thumb_path });
-    uploaded = [p.image_path, p.thumb_path];
+  // f.cover / f.back : undefined = inchangée, null = retirée, { image, thumb } = nouvelle photo
+  const uploaded = [];
+  for (const sd of SIDES) {
+    if (f[sd.key] === null) Object.assign(row, { [sd.path]: null, [sd.thumb]: null });
+    else if (f[sd.key]) {
+      const p = await uploadPhoto(f[sd.key]);
+      Object.assign(row, { [sd.path]: p.image_path, [sd.thumb]: p.thumb_path });
+      uploaded.push(p.image_path, p.thumb_path);
+    }
   }
   const { data, error } = l
     ? await sb.from(LIVRES).update({ ...row, updated_at: new Date().toISOString() }).eq('id', l.id).select().single()
     : await sb.from(LIVRES).insert(row).select().single();
   if (error) { await removeFiles(uploaded); throw coverError(error); }
   upsertLocal(livres, data);
-  if (l && f.cover !== undefined) await removeFiles(coverPaths(l)); // ancienne couverture remplacée ou retirée
+  for (const sd of SIDES) if (l && f[sd.key] !== undefined) await removeFiles(sidePaths(l, sd)); // ancienne photo remplacée ou retirée
   if (l) await syncLibrary();
   if (l && l.auteur_id && l.auteur_id !== auteur_id) await pruneLib(null, l.auteur_id);
   return data;
@@ -2268,17 +2300,18 @@ async function importLivres(list) {
     for (const f of ['year', 'started_on', 'finished_on', 'rating']) if (l[f] == null && b[f] != null) fill[f] = b[f];
     if (!l.review && b.review) fill.review = b.review;
     if (!existed && STATUTS.some(([k]) => k === b.status)) fill.status = b.status;
-    if (!l.cover_path && b.cover) {
+    for (const sd of SIDES) {
+      if (l[sd.path] || !b[sd.key]) continue;
       try {
-        const image = await dataURLToBlob(b.cover);
-        const p = await uploadPhoto({ image, thumb: b.cover_thumb ? await dataURLToBlob(b.cover_thumb) : image });
-        Object.assign(fill, { cover_path: p.image_path, cover_thumb: p.thumb_path });
-      } catch (e) { /* couverture illisible : ignorée */ }
+        const image = await dataURLToBlob(b[sd.key]);
+        const p = await uploadPhoto({ image, thumb: b[sd.key + '_thumb'] ? await dataURLToBlob(b[sd.key + '_thumb']) : image });
+        Object.assign(fill, { [sd.path]: p.image_path, [sd.thumb]: p.thumb_path });
+      } catch (e) { /* photo illisible : ignorée */ }
     }
     if (!Object.keys(fill).length) continue;
     const { data, error } = await sb.from(LIVRES).update(fill).eq('id', l.id).select().single();
     if (!error) upsertLocal(livres, data);
-    else if (fill.cover_path) await removeFiles([fill.cover_path, fill.cover_thumb]);
+    else await removeFiles(SIDES.flatMap((sd) => [fill[sd.path], fill[sd.thumb]]).filter(Boolean));
   }
   cacheLib();
   render();
@@ -2392,23 +2425,32 @@ function showBook(l) {
   if (ex.length) loadThumbs('#bkExtraits');
 }
 
-let bookCoverUrl = null;
-let bookCoverPath = null;
+const bookPhoto = { Cover: { path: null, url: null }, Back: { path: null, url: null } };
 function showBookCover(l) {
-  if (bookCoverPath === (l.cover_path || null)) return; // déjà affichée
-  bookCoverPath = l.cover_path || null;
-  if (bookCoverUrl) { URL.revokeObjectURL(bookCoverUrl); bookCoverUrl = null; }
-  $('bkCover').hidden = true;
-  $('bkCover').removeAttribute('src');
-  if (!l.cover_path) return;
-  getBlob(l.cover_path).then((blob) => {
-    if (bookCoverPath !== l.cover_path) return;
-    bookCoverUrl = URL.createObjectURL(blob);
-    $('bkCover').src = bookCoverUrl;
-    $('bkCover').hidden = false;
-  }).catch(() => {});
+  for (const sd of SIDES) {
+    const st = bookPhoto[sd.id];
+    const img = $('bk' + sd.id);
+    const path = l[sd.path] || null;
+    if (st.path === path) continue; // déjà affichée
+    st.path = path;
+    if (st.url) { URL.revokeObjectURL(st.url); st.url = null; }
+    img.hidden = true;
+    img.removeAttribute('src');
+    if (!path) continue;
+    getBlob(path).then((blob) => {
+      if (st.path !== path) return;
+      st.url = URL.createObjectURL(blob);
+      img.src = st.url;
+      img.hidden = false;
+    }).catch(() => {});
+  }
 }
-$('bkCover').addEventListener('click', () => { if (bookCoverUrl) { $('zoomImg').src = bookCoverUrl; $('zoom').classList.add('open'); } });
+for (const sd of SIDES) {
+  $('bk' + sd.id).addEventListener('click', () => {
+    const url = bookPhoto[sd.id].url;
+    if (url) { $('zoomImg').src = url; $('zoom').classList.add('open'); }
+  });
+}
 
 // Note : un toucher enregistre tout de suite (même étoile touchée à nouveau : sans note)
 $('bkRate').addEventListener('click', async (e) => {
@@ -2571,27 +2613,31 @@ $('bfStatus').addEventListener('change', () => {
   if ($('bfStatus').value === 'en_cours' && !$('bfStart').value) $('bfStart').value = today;
 });
 
-let bfCover;       // undefined : inchangée, null : retirée, { image, thumb } : nouvelle photo
-let bfCoverUrl = null;
-function showFormCover(blob) {
-  if (bfCoverUrl) { URL.revokeObjectURL(bfCoverUrl); bfCoverUrl = null; }
-  $('bfCoverImg').hidden = !blob;
-  if (blob) { bfCoverUrl = URL.createObjectURL(blob); $('bfCoverImg').src = bfCoverUrl; } else $('bfCoverImg').removeAttribute('src');
-  $('bfCoverDel').hidden = !blob;
-  $('bfCoverBtn').textContent = blob ? '📷 Changer la couverture' : '📷 Photo de la couverture';
+// Photos du formulaire : undefined = inchangée, null = retirée, { image, thumb } = nouvelle photo
+const bfPhoto = { cover: undefined, back: undefined };
+const bfPhotoUrl = { cover: null, back: null };
+function showFormPhoto(sd, blob) {
+  if (bfPhotoUrl[sd.key]) { URL.revokeObjectURL(bfPhotoUrl[sd.key]); bfPhotoUrl[sd.key] = null; }
+  const img = $('bf' + sd.id + 'Img');
+  img.hidden = !blob;
+  if (blob) { bfPhotoUrl[sd.key] = URL.createObjectURL(blob); img.src = bfPhotoUrl[sd.key]; } else img.removeAttribute('src');
+  $('bf' + sd.id + 'Del').hidden = !blob;
+  $('bf' + sd.id + 'Btn').textContent = (blob ? '📷 Changer' : '📷 ' + sd.name);
 }
-$('bfCoverBtn').addEventListener('click', () => $('bfCoverInput').click());
-$('bfCoverInput').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file) return;
-  try {
-    const img = await loadImage(file);
-    bfCover = { image: await resize(img, 1200, 0.82), thumb: await resize(img, 240, 0.72) };
-    showFormCover(bfCover.image);
-  } catch (err) { toast('Impossible de lire cette image.'); }
-});
-$('bfCoverDel').addEventListener('click', () => { bfCover = null; showFormCover(null); });
+for (const sd of SIDES) {
+  $('bf' + sd.id + 'Btn').addEventListener('click', () => $('bf' + sd.id + 'Input').click());
+  $('bf' + sd.id + 'Input').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const img = await loadImage(file);
+      bfPhoto[sd.key] = { image: await resize(img, 1200, 0.82), thumb: await resize(img, 240, 0.72) };
+      showFormPhoto(sd, bfPhoto[sd.key].image);
+    } catch (err) { toast('Impossible de lire cette image.'); }
+  });
+  $('bf' + sd.id + 'Del').addEventListener('click', () => { bfPhoto[sd.key] = null; showFormPhoto(sd, null); });
+}
 
 function openBookForm(l) {
   if (!canWrite()) return;
@@ -2608,9 +2654,11 @@ function openBookForm(l) {
   $('bfEnd').value = l ? l.finished_on || '' : '';
   $('bfReview').value = l ? l.review || '' : '';
   setStars(l ? l.rating : null);
-  bfCover = undefined;
-  showFormCover(null);
-  if (l && l.cover_path) getBlob(l.cover_path).then((b) => { if (editingBook === l && bfCover === undefined) showFormCover(b); }).catch(() => {});
+  for (const sd of SIDES) {
+    bfPhoto[sd.key] = undefined;
+    showFormPhoto(sd, null);
+    if (l && l[sd.path]) getBlob(l[sd.path]).then((b) => { if (editingBook === l && bfPhoto[sd.key] === undefined) showFormPhoto(sd, b); }).catch(() => {});
+  }
   openSheet('bookFormSheet');
   if (!l) setTimeout(() => $('bfTitle').focus(), 50);
 }
@@ -2625,7 +2673,7 @@ $('bookFormSave').addEventListener('click', async () => {
   const f = {
     title, author: $('bfAuthor').value, year: y ? +y : null, status: $('bfStatus').value,
     started_on: $('bfStart').value || null, finished_on: $('bfEnd').value || null,
-    rating: bfRating, review: $('bfReview').value.trim(), cover: bfCover,
+    rating: bfRating, review: $('bfReview').value.trim(), cover: bfPhoto.cover, back: bfPhoto.back,
   };
   const btn = $('bookFormSave');
   btn.disabled = true;
@@ -3278,12 +3326,13 @@ $('btnExport').addEventListener('click', async () => {
     for (let i = 0; i < livres.length; i++) {
       const l = livres[i];
       const e = exportLivre(l);
-      if (l.cover_path) {
+      for (const sd of SIDES) {
+        if (!l[sd.path]) continue;
         btn.textContent = `⏳ Couvertures ${i + 1}/${livres.length}…`;
         try {
-          e.cover = await blobToDataURL(await getBlob(l.cover_path));
-          if (l.cover_thumb) e.cover_thumb = await blobToDataURL(await getBlob(l.cover_thumb));
-        } catch (err) { /* couverture indisponible : le livre est quand même sauvegardé */ }
+          e[sd.key] = await blobToDataURL(await getBlob(l[sd.path]));
+          if (l[sd.thumb]) e[sd.key + '_thumb'] = await blobToDataURL(await getBlob(l[sd.thumb]));
+        } catch (err) { /* photo indisponible : le livre est quand même sauvegardé */ }
       }
       parts.push((i ? ',' : '') + JSON.stringify(e));
     }

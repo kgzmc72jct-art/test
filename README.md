@@ -121,6 +121,8 @@ Pour retirer le rôle : `delete from public.admins;` dans le SQL Editor.
 
 ## Mettre à jour l'app
 
+> **Novembre 2026 — recto et verso des livres** : exécutez **à nouveau** `supabase-livres.sql` dans le SQL Editor (il ajoute la 4e de couverture, sans rien effacer), puis renvoyez `index.html`, `sw.js`, `README.md` et `supabase-livres.sql` sur GitHub. Dans « Modifier le livre » : 📷 Recto (couverture) et 📷 Verso (4e de couverture).
+
 > **Novembre 2026 — couverture, note et avis des livres** : exécutez **à nouveau** `supabase-livres.sql` dans le SQL Editor (il ajoute la photo de couverture, sans rien effacer), puis renvoyez `index.html`, `sw.js`, `README.md` et `supabase-livres.sql` sur GitHub. Sur la fiche d'un livre : touchez les étoiles pour le noter, « ✍️ Donner mon avis » pour écrire votre avis, et « Modifier le livre » → « 📷 Photo de la couverture ».
 
 > **Novembre 2026 — bibliothèque : écrivains et livres** : dans Supabase → **SQL Editor** → **New query**, collez tout le contenu de `supabase-livres.sql` → **Run** (sans risque, rien n'est effacé). Si vous avez un compte administrateur, exécutez aussi à nouveau `supabase-admin.sql`. Puis renvoyez `index.html`, `sw.js`, `README.md`, `supabase-livres.sql` et `supabase-admin.sql` sur GitHub.
