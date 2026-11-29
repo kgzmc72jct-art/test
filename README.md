@@ -6,7 +6,7 @@ Application web installable (PWA) : photographiez des passages de vos livres, le
 
 Depuis Windows, ouvrez l'Explorateur à l'adresse : `\\wsl.localhost\Debian\home\sdba\lecture`
 
-Fichiers : `index.html`, `config.js`, `manifest.webmanifest`, `sw.js`, `icon-180.png`, `icon-192.png`, `icon-512.png`, `supabase-setup.sql`, `supabase-mots.sql`, `supabase/functions/lire-texte/index.ts`, `README.md`.
+Fichiers : `index.html`, `config.js`, `manifest.webmanifest`, `sw.js`, `icon-180.png`, `icon-192.png`, `icon-512.png`, `supabase-setup.sql`, `supabase-mots.sql`, `supabase-livres.sql`, `supabase/functions/lire-texte/index.ts`, `README.md`.
 
 ---
 
@@ -120,6 +120,12 @@ Pour retirer le rôle : `delete from public.admins;` dans le SQL Editor.
 - **Lecture du texte par l'IA** : oui.
 
 ## Mettre à jour l'app
+
+> **Novembre 2026 — couverture, note et avis des livres** : exécutez **à nouveau** `supabase-livres.sql` dans le SQL Editor (il ajoute la photo de couverture, sans rien effacer), puis renvoyez `index.html`, `sw.js`, `README.md` et `supabase-livres.sql` sur GitHub. Sur la fiche d'un livre : touchez les étoiles pour le noter, « ✍️ Donner mon avis » pour écrire votre avis, et « Modifier le livre » → « 📷 Photo de la couverture ».
+
+> **Novembre 2026 — bibliothèque : écrivains et livres** : dans Supabase → **SQL Editor** → **New query**, collez tout le contenu de `supabase-livres.sql` → **Run** (sans risque, rien n'est effacé). Si vous avez un compte administrateur, exécutez aussi à nouveau `supabase-admin.sql`. Puis renvoyez `index.html`, `sw.js`, `README.md`, `supabase-livres.sql` et `supabase-admin.sql` sur GitHub.
+> Au premier lancement, l'app range automatiquement vos extraits et vos mots par écrivain et par livre (« Victor Hugo » et « Hugo, Victor » = même écrivain ; les bios validées sont conservées). Les livres créés ainsi sont marqués **Lu** si la lecture date de plus de 2 mois, sinon **En cours** : corrigez-les dans l'onglet 📚 Livres.
+> Nouveau : onglet **📚 Livres** (à lire / en cours / lus, année de parution, note sur 5, avis), fiche de chaque livre et de chaque écrivain (touchez le titre ou l'auteur d'un extrait), correction d'un nom ou d'un titre une seule fois pour tous les extraits et mots, et réunion de deux fiches écrites différemment.
 
 > **Novembre 2026 — extrait sur plusieurs pages** : renvoyez `index.html` et `sw.js` sur GitHub. Puis, de préférence, redéployez la fonction `lire-texte` (Supabase → Edge Functions → `lire-texte` → *Code* → collez le nouveau contenu de `supabase/functions/lire-texte/index.ts` → *Deploy*) : l'IA recolle mieux les phrases coupées entre deux pages et indique « 42-43 ». Utilisation : prenez une photo par page, puis cochez « Ces photos forment un seul extrait ».
 

@@ -42,7 +42,7 @@
   button.small { padding: 6px 10px; font-size: 14px; }
   .search { margin-top: 10px; }
   .tabs { display: flex; gap: 4px; margin-top: 10px; background: var(--chip); border-radius: 12px; padding: 3px; }
-  .tabs button { flex: 1; padding: 7px; font-size: 15px; background: transparent; border-radius: 9px; }
+  .tabs button { flex: 1; padding: 7px 2px; font-size: 14px; white-space: nowrap; background: transparent; border-radius: 9px; }
   .tabs button.on { background: var(--card); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
   .letter { font-weight: 800; color: var(--accent); font-size: 18px; margin: 14px 0 2px; }
   .word-row { display: block; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line);
@@ -78,6 +78,31 @@
     background: linear-gradient(transparent, rgba(0,0,0,.65)); color: #fff; text-align: left; }
   /* ---------- Jeux ---------- */
   body.tab-jeux #search, body.tab-jeux #tagBar, body.tab-jeux #btnAdd { display: none; }
+  body.tab-livres #tagBar { display: none; }
+  /* ---------- Livres et écrivains ---------- */
+  .word-row .stars, .stars { color: #e6c25a; letter-spacing: 1px; }
+  .fiche-sub { display: block; width: 100%; text-align: left; background: none; padding: 0; margin: -4px 0 6px; font-size: 17px; color: var(--muted); }
+  .linkable { cursor: pointer; }
+  .linkable::after { content: ' ›'; color: var(--accent); font-weight: 700; }
+  .status-chip { display: inline-block; font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--chip); color: var(--ink); margin-right: 6px; }
+  .stars-big { font-size: 24px; margin: 8px 0; }
+  .stars-input { display: flex; gap: 4px; }
+  .stars-input button { font-size: 28px; padding: 2px 6px; background: transparent; color: var(--muted); }
+  .stars-input button.on { color: #e6c25a; }
+  .group-link { margin: 0 14px 6px; }
+  .info-btn { flex: none; align-self: center; padding: 4px 10px; font-size: 13px; border-radius: 999px; }
+  .h3link { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-align: left; }
+  .book-row { display: flex; gap: 12px; align-items: center; }
+  .book-row .book-txt { flex: 1; min-width: 0; }
+  .cover-mini { width: 42px; height: 60px; flex: none; border-radius: 6px; overflow: hidden; background: var(--chip);
+    display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .cover-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cover-mini img:not([src]) { visibility: hidden; }
+  .cover-big { display: block; max-width: 70%; max-height: 320px; margin: 4px auto 14px; border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.5); background: var(--chip); }
+  .cover-big[hidden] { display: none; }
+  #bkRate button:disabled { opacity: 1; }
+  select { appearance: none; -webkit-appearance: none; }
   .game { margin-top: 12px; }
   .game-score { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 14px; }
   .game-q { font-size: 15px; color: var(--muted); margin: 14px 0 6px; }
@@ -97,8 +122,8 @@
   .sheet { position: fixed; inset: 0; z-index: 10; background: var(--bg); overflow-y: auto;
     padding: calc(env(safe-area-inset-top) + 8px) 16px calc(env(safe-area-inset-bottom) + 24px); display: none; }
   .sheet.open { display: block; }
-  #formSheet, #wordSheet { z-index: 12; } /* les formulaires passent devant les fiches détail (bouton Modifier) */
-  .sheet.top { z-index: 15; }
+  /* Chaque écran ouvert passe devant le précédent (z-index donné par openSheet) */
+  .sheet.top { z-index: 100; }
   .sheet .bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
   .sheet .bar h2 { flex: 1; margin: 0; font-size: 18px; text-align: center; }
   label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
@@ -142,10 +167,10 @@
   .error { color: var(--danger); font-size: 14px; min-height: 1em; margin-top: 8px; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%);
-    background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; z-index: 40;
+    background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; z-index: 300;
     font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 90vw; text-align: center; }
   .toast.show { opacity: 1; }
-  .zoom { position: fixed; inset: 0; z-index: 30; background: #000; overflow: auto; display: none; }
+  .zoom { position: fixed; inset: 0; z-index: 200; background: #000; overflow: auto; display: none; }
   .zoom.open { display: block; }
   .zoom img { width: 100%; display: block; margin-top: env(safe-area-inset-top); }
   .zoom button { position: fixed; top: calc(env(safe-area-inset-top) + 10px); right: 12px; background: rgba(0,0,0,.6); color: #fff; }
@@ -180,7 +205,8 @@
     background: var(--chip); border: 1px solid var(--accent); border-radius: 10px; }
   .viewing span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .viewing[hidden] { display: none; }
-  .readonly #btnAdd, .readonly #dEdit, .readonly #dDelete, .readonly #wdEdit, .readonly #wdDelete, .readonly #btnImport { display: none; }
+  .readonly #btnAdd, .readonly #dEdit, .readonly #dDelete, .readonly #wdEdit, .readonly #wdDelete, .readonly #btnImport,
+  .readonly #bkEdit, .readonly #bkDelete, .readonly #bkAdd, .readonly #auRename, .readonly #auDelete, .readonly #bkReviewBtn { display: none; }
   .account-row { display: block; width: 100%; text-align: left; margin-top: 6px; }
   .account-row small { display: block; color: var(--muted); font-weight: 400; }
   .account-row.on { border: 2px solid var(--accent); }
@@ -235,6 +261,7 @@
   <div class="tabs" id="tabs">
     <button data-tab="extraits" class="on">📖 Extraits</button>
     <button data-tab="mots">🔤 Mots</button>
+    <button data-tab="livres">📚 Livres</button>
     <button data-tab="jeux" id="tabJeux">🎲 Jeux</button>
   </div>
   <input class="search" id="search" type="search" placeholder="Rechercher (texte, auteur, livre, tag…)">
@@ -457,6 +484,149 @@
   <div class="actions"><button class="danger" id="wdDelete">Supprimer</button></div>
 </section>
 
+<!-- Fiche d'un livre -->
+<section class="sheet" id="bookSheet">
+  <div class="bar">
+    <button id="bookClose">‹ Retour</button>
+    <h2>Livre</h2>
+    <span style="width:70px"></span>
+  </div>
+  <img class="cover-big" id="bkCover" alt="Couverture" hidden>
+  <div class="word-title" id="bkTitle"></div>
+  <button class="fiche-sub" id="bkAuthor" type="button"></button>
+  <div id="bkStatus"></div>
+  <div class="hint" id="bkInfo" style="margin-top:6px"></div>
+  <div class="section-title">Ma note</div>
+  <div class="stars-input" id="bkRate">
+    <button type="button" data-star="1" aria-label="1 étoile">★</button>
+    <button type="button" data-star="2" aria-label="2 étoiles">★</button>
+    <button type="button" data-star="3" aria-label="3 étoiles">★</button>
+    <button type="button" data-star="4" aria-label="4 étoiles">★</button>
+    <button type="button" data-star="5" aria-label="5 étoiles">★</button>
+  </div>
+  <div class="label-row">
+    <span class="section-title" style="margin:0">Mon avis</span>
+    <button class="small" id="bkReviewBtn" type="button">✍️ Donner mon avis</button>
+  </div>
+  <div class="note" id="bkReview"></div>
+  <div id="bkReviewEditor" hidden>
+    <textarea id="bkReviewText" rows="6" placeholder="Ce que vous avez pensé du livre"></textarea>
+    <div class="bio-actions">
+      <button class="small primary" id="bkReviewSave" type="button">💾 Enregistrer</button>
+      <button class="small" id="bkReviewCancel" type="button">Annuler</button>
+    </div>
+  </div>
+  <div id="bkExBlock">
+    <div class="section-title" id="bkExTitle">Extraits</div>
+    <div class="grid" id="bkExtraits" style="margin-top:6px"></div>
+  </div>
+  <div id="bkWordsBlock">
+    <div class="section-title" id="bkWordsTitle">Mots</div>
+    <div id="bkWords"></div>
+  </div>
+  <div class="actions" id="bkAdd">
+    <button id="bkAddEx">📷 Ajouter un extrait</button>
+    <button id="bkAddWord">🔤 Ajouter un mot</button>
+  </div>
+  <div class="actions"><button id="bkEdit">Modifier le livre</button></div>
+  <div class="actions"><button class="danger" id="bkDelete">Supprimer le livre</button></div>
+</section>
+
+<!-- Fiche d'un écrivain -->
+<section class="sheet" id="authorSheet">
+  <div class="bar">
+    <button id="authorClose">‹ Retour</button>
+    <h2>Écrivain</h2>
+    <span style="width:70px"></span>
+  </div>
+  <div class="word-title" id="auName"></div>
+  <div class="hint" id="auInfo"></div>
+  <div class="meta">
+    <button class="small bio-btn" id="auBioBtn" type="button">👤 Bio de l'auteur</button>
+    <div class="note bio" id="auBio" hidden></div>
+    <div class="bio-actions" id="auBioActions" hidden>
+      <button class="small primary" id="auBioOk" type="button">✅ Valider cette bio</button>
+      <button class="small" id="auBioEditBtn" type="button">✏️ Modifier</button>
+      <button class="small" id="auBioRetry" type="button">🔄 Autre version</button>
+    </div>
+    <div id="auBioEditor" hidden>
+      <textarea class="bio-edit" id="auBioText" rows="10"></textarea>
+      <div class="bio-actions">
+        <button class="small primary" id="auBioSave" type="button">💾 Enregistrer</button>
+        <button class="small" id="auBioCancel" type="button">Annuler</button>
+      </div>
+    </div>
+  </div>
+  <div class="section-title">Livres</div>
+  <div id="auBooks"></div>
+  <div id="auLoose">
+    <div class="section-title">Sans livre indiqué</div>
+    <div class="grid" id="auLooseEx" style="margin-top:6px"></div>
+    <div id="auLooseWords"></div>
+  </div>
+  <div class="actions"><button id="auRename">✏️ Corriger le nom</button></div>
+  <div class="actions"><button class="danger" id="auDelete">Supprimer l'écrivain</button></div>
+</section>
+
+<!-- Formulaire d'un livre -->
+<section class="sheet" id="bookFormSheet">
+  <div class="bar">
+    <button id="bookFormCancel">Annuler</button>
+    <h2 id="bookFormTitle">Nouveau livre</h2>
+    <button class="primary" id="bookFormSave">Enregistrer</button>
+  </div>
+  <input type="file" id="bfCoverInput" accept="image/*" hidden>
+  <img class="cover-big" id="bfCoverImg" alt="Couverture" hidden>
+  <div class="actions" style="margin-top:0">
+    <button id="bfCoverBtn" type="button">📷 Photo de la couverture</button>
+    <button id="bfCoverDel" type="button" hidden>Retirer</button>
+  </div>
+  <label for="bfTitle">Titre</label>
+  <input id="bfTitle" autocomplete="off" placeholder="ex. Mémoires d'Hadrien">
+
+  <label for="bfAuthor">Écrivain</label>
+  <input id="bfAuthor" list="authorsList" autocomplete="off" placeholder="ex. Marguerite Yourcenar">
+  <div class="hint" id="bfHint" style="margin-top:4px">Le titre et le nom corrigés ici sont mis à jour dans tous les extraits et mots du livre.</div>
+
+  <div class="two">
+    <div>
+      <label for="bfYear">Année de parution</label>
+      <input id="bfYear" inputmode="numeric" maxlength="4" placeholder="ex. 1951">
+    </div>
+    <div>
+      <label for="bfStatus">Statut</label>
+      <select id="bfStatus">
+        <option value="a_lire">📌 À lire</option>
+        <option value="en_cours">📖 En cours</option>
+        <option value="lu">✅ Lu</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="two">
+    <div>
+      <label for="bfStart">Commencé le</label>
+      <input id="bfStart" type="date">
+    </div>
+    <div>
+      <label for="bfEnd">Fini le</label>
+      <input id="bfEnd" type="date">
+    </div>
+  </div>
+
+  <label>Ma note</label>
+  <div class="stars-input" id="bfStars">
+    <button type="button" data-star="1" aria-label="1 étoile">★</button>
+    <button type="button" data-star="2" aria-label="2 étoiles">★</button>
+    <button type="button" data-star="3" aria-label="3 étoiles">★</button>
+    <button type="button" data-star="4" aria-label="4 étoiles">★</button>
+    <button type="button" data-star="5" aria-label="5 étoiles">★</button>
+  </div>
+
+  <label for="bfReview">Mon avis</label>
+  <textarea id="bfReview" placeholder="Ce que vous avez pensé du livre"></textarea>
+</section>
+
 <!-- Réglages / sauvegarde -->
 <section class="sheet" id="settingsSheet">
   <div class="bar">
@@ -515,6 +685,9 @@
 
     <h3>🔎 Retrouver</h3>
     <p>Classez par auteur, par livre ou par date, utilisez la recherche, ou touchez un <b>#thème</b> pour filtrer les extraits.</p>
+
+    <h3>📚 Livres et écrivains</h3>
+    <p>L'onglet <b>Livres</b> range vos livres <b>à lire</b>, <b>en cours</b> et <b>lus</b>, avec votre note et votre avis. Chaque livre et chaque écrivain a sa fiche : touchez le titre ou l'auteur d'un extrait pour l'ouvrir.</p>
 
     <h3>👤 Bio de l'auteur</h3>
     <p>Dans la fiche d'un extrait ou d'un mot, touchez <b>Bio de l'auteur</b>. Relisez-la, corrigez-la si besoin, puis <b>validez</b>-la pour la garder.</p>
@@ -663,9 +836,9 @@ function pumpThumbs() {
   }
 }
 
-function loadThumbs() {
-  thumbQueue.length = 0;
-  document.querySelectorAll('#list img[data-path]').forEach((img) => {
+function loadThumbs(sel) {
+  if (typeof sel !== 'string') thumbQueue.length = 0; // liste redessinée : les anciennes demandes ne servent plus
+  document.querySelectorAll((typeof sel === 'string' ? sel : '#list') + ' img[data-path]').forEach((img) => {
     const path = img.dataset.path;
     if (thumbUrls.has(path)) img.src = thumbUrls.get(path);
     else if (!thumbQueue.includes(path)) thumbQueue.push(path);
@@ -904,13 +1077,17 @@ let items = [];
 let words = [];         // mots de vocabulaire
 let wordsMissing = false; // table « mots » pas encore créée dans Supabase
 let tab = 'extraits';   // onglet affiché : 'extraits' ou 'mots'
-try { const t = localStorage.getItem('tab'); if (t === 'mots' || t === 'jeux') tab = t; } catch (e) { /* ignoré */ }
+try { const t = localStorage.getItem('tab'); if (t === 'mots' || t === 'jeux' || t === 'livres') tab = t; } catch (e) { /* ignoré */ }
 const MODES = {
   jeux: [['livre', '📖 Quel livre ?'], ['auteur', '✍️ Quel auteur ?'], ['definition', '🔤 Quelle définition ?']],
-  extraits: [['author', 'Par auteur'], ['book', 'Par livre'], ['recent', 'Récents']],
+  extraits: [['author', 'Par auteur'], ['book', 'Par livre'], ['tags', 'Par thème'], ['recent', 'Récents']],
   mots: [['alpha', 'A → Z'], ['book', 'Par livre'], ['lang', 'Par langue'], ['recent', 'Récents']],
+  livres: [['statut', 'Par statut'], ['auteur', 'Par écrivain'], ['alpha', 'A → Z']],
 };
-const modes = { extraits: 'author', mots: 'alpha', jeux: 'livre' };
+const modes = { extraits: 'author', mots: 'alpha', jeux: 'livre', livres: 'statut' };
+let auteurs = [];       // écrivains (table « auteurs »)
+let livres = [];        // livres (table « livres »)
+let libMissing = true;  // tables pas encore créées (supabase-livres.sql) : l'app fonctionne comme avant
 let activeTag = null;
 let editing = null;     // extrait en cours de modification
 let pendingPhotos = []; // photos choisies dans le formulaire : { image, thumb, aiPromise, text, page }
@@ -932,6 +1109,8 @@ async function fetchAll(table, uid) {
   return out;
 }
 
+const isMissingTable = (e) => !!e && (e.code === '42P01' || e.code === 'PGRST205' || /does not exist|could not find/i.test(e.message || ''));
+
 async function refresh() {
   if (!sb || !user) return;
   setStatus('Synchronisation…');
@@ -951,8 +1130,22 @@ async function refresh() {
       if (mine) await cachePut('kv', 'words', words).catch(() => {});
     } catch (e) {
       // Table absente (script SQL des mots pas encore exécuté) : les extraits restent utilisables
-      wordsMissing = e && (e.code === '42P01' || e.code === 'PGRST205' || /does not exist|could not find/i.test(e.message || ''));
+      wordsMissing = isMissingTable(e);
       if (!wordsMissing) throw e;
+    }
+    try {
+      const [a, l] = await Promise.all([fetchAll(AUTEURS, uid), fetchAll(LIVRES, uid)]);
+      if (uid !== ownerId()) return;
+      auteurs = a;
+      livres = l;
+      libMissing = false;
+      if (mine) cacheLib();
+    } catch (e) {
+      // Tables pas encore créées (supabase-livres.sql) : extraits et mots fonctionnent comme avant
+      if (!isMissingTable(e)) throw e;
+      libMissing = true;
+      auteurs = [];
+      livres = [];
     }
   } catch (e) {
     if (uid !== ownerId()) return;
@@ -960,13 +1153,16 @@ async function refresh() {
   }
   render();
   fillDatalists();
+  if (mine) syncLibrary();
 }
 
 async function showCached() {
   const rows = await cacheGet('kv', 'rows').catch(() => null);
   const w = await cacheGet('kv', 'words').catch(() => null);
+  const lib = await cacheGet('kv', 'lib').catch(() => null);
   if (w) words = w;
   if (rows) items = rows;
+  if (lib) { auteurs = lib.auteurs || []; livres = lib.livres || []; libMissing = false; }
   if (rows || w) { render(); fillDatalists(); }
 }
 
@@ -1034,14 +1230,27 @@ const jeuxOuverts = () => items.length >= MIN_JEUX && words.length >= MIN_JEUX;
 const MIN_AUTEURS = 5;
 const jeuAuteurOuvert = () => authorPool().size >= MIN_AUTEURS;
 
+// Fiche du livre / de l'écrivain d'un groupe d'extraits ou de mots (s'ils sont reliés)
+const groupLivre = (arr) => { const x = arr.find((i) => i.livre_id && livreById(i.livre_id)); return x ? livreById(x.livre_id) : null; };
+const groupAuteur = (arr) => { const x = arr.find((i) => i.auteur_id && auteurById(i.auteur_id)); return x ? auteurById(x.auteur_id) : null; };
+const infoBtn = (kind, x) => (x ? `<button class="small info-btn" data-${kind}="${esc(x.id)}" aria-label="Fiche">ⓘ Infos</button>` : '');
+const titleLink = (title, l) => (l ? `<button class="h3link linkable" data-livre="${esc(l.id)}">${esc(title)}</button>` : esc(title));
+
 function render() {
+  renderList();
+  refreshFiches();
+}
+
+function renderList() {
   if (tab === 'jeux') renderModes();
   const src = tab === 'mots' ? words : items;
-  const allTags = tab === 'mots' ? [] : [...new Set(src.flatMap((i) => i.tags || []))].sort(collator.compare);
+  // Les thèmes ne s'affichent qu'en mode « Par thème »
+  const allTags = tab !== 'extraits' || modes.extraits !== 'tags' ? [] : [...new Set(src.flatMap((i) => i.tags || []))].sort(collator.compare);
   if (activeTag && !allTags.includes(activeTag)) activeTag = null;
   $('tagBar').innerHTML = allTags.map((t) => `<button class="chip ${t === activeTag ? 'on' : ''}" data-tag="${esc(t)}">#${esc(capTag(t))}</button>`).join('');
   if (tab === 'mots') { renderWords(); return; }
   if (tab === 'jeux') { renderGame(); return; }
+  if (tab === 'livres') { renderLivres(); return; }
   const mode = modes.extraits;
 
   const q = norm($('search').value);
@@ -1058,21 +1267,37 @@ function render() {
   }
 
   const openAll = !!q || !!activeTag;
-  if (mode === 'recent') {
+  if (mode === 'tags') {
+    // Un groupe par thème (un extrait avec plusieurs thèmes apparaît dans chacun), puis ceux sans thème
+    const byTag = new Map();
+    for (const it of list) for (const t of (it.tags || []).length ? it.tags : ['']) {
+      if (activeTag && t !== activeTag) continue;
+      if (!byTag.has(t)) byTag.set(t, []);
+      byTag.get(t).push(it);
+    }
+    const keys = [...byTag.keys()].sort((a, b) => (!a) - (!b) || collator.compare(a, b));
+    main.innerHTML = keys.map((t) => {
+      const arr = byTag.get(t).sort((a, b) => time(b.created_at) - time(a.created_at));
+      return `<details class="group" ${openAll ? 'open' : ''}>
+        <summary><span>${t ? '#' + esc(capTag(t)) : 'Sans thème'}</span><span class="count">${arr.length}</span></summary>
+        <div class="book"><div class="grid">${arr.map((it) => thumbHTML(it, it.title || upAuthor(it.author))).join('')}</div></div>
+      </details>`;
+    }).join('');
+  } else if (mode === 'recent') {
     const sorted = [...list].sort((a, b) => time(b.created_at) - time(a.created_at));
     main.innerHTML = `<div class="grid" style="margin-top:10px">${sorted.map((it) => thumbHTML(it, it.title || upAuthor(it.author))).join('')}</div>`;
   } else if (mode === 'book') {
     main.innerHTML = groupBy(list, (it) => it.title || 'Sans titre').map(([title, arr]) => `
       <details class="group" ${openAll ? 'open' : ''}>
-        <summary><span><i>${esc(title)}</i><br><small style="font-weight:400;color:var(--muted)">${esc([...new Set(arr.map((i) => upAuthor(i.author)).filter(Boolean))].join(', '))}</small></span><span class="count">${arr.length}</span></summary>
+        <summary><span><i>${esc(title)}</i><br><small style="font-weight:400;color:var(--muted)">${esc([...new Set(arr.map((i) => upAuthor(i.author)).filter(Boolean))].join(', '))}</small></span><span class="count">${arr.length}</span>${infoBtn('livre', groupLivre(arr))}</summary>
         <div class="book"><div class="grid">${arr.sort(byPage).map((it) => thumbHTML(it, pageLabel(it))).join('')}</div></div>
       </details>`).join('');
   } else {
     main.innerHTML = groupBy(list, (it) => upAuthor(it.author) || 'AUTEUR INCONNU').map(([author, arr]) => `
       <details class="group" ${openAll ? 'open' : ''}>
-        <summary><span>${esc(author)}</span><span class="count">${arr.length}</span></summary>
+        <summary><span>${esc(author)}</span><span class="count">${arr.length}</span>${infoBtn('auteur', groupAuteur(arr))}</summary>
         ${groupBy(arr, (it) => it.title || 'Sans titre').map(([title, books]) => `
-          <div class="book"><h3>${esc(title)}</h3>
+          <div class="book"><h3>${titleLink(title, groupLivre(books))}</h3>
             <div class="grid">${books.sort(byPage).map((it) => thumbHTML(it, pageLabel(it))).join('')}</div>
           </div>`).join('')}
       </details>`).join('');
@@ -1086,8 +1311,8 @@ function fillDatalists() {
   $('authorsList').innerHTML = opts(uniq(items.map((i) => i.author)));
   $('titlesList').innerHTML = opts(uniq(items.map((i) => i.title)));
   $('tagsList').innerHTML = opts(uniq(items.flatMap((i) => i.tags || [])));
-  $('authorsList').innerHTML = opts(uniq([...items, ...words].map((i) => i.author)));
-  $('titlesList').innerHTML = opts(uniq([...items, ...words].map((i) => i.title)));
+  $('authorsList').innerHTML = opts(uniq([...auteurs.map((a) => a.name), ...(libMissing ? [...items, ...words].map((i) => i.author) : [])]));
+  filterTitles('');
   $('wordTagsList').innerHTML = opts(uniq(words.flatMap((i) => i.tags || [])));
   $('langList').innerHTML = opts(uniq(['français', ...words.map((w) => w.language)]));
 }
@@ -1098,8 +1323,10 @@ function renderModes() {
   $('modes').innerHTML = list.map(([m, label]) => `<button data-mode="${m}" class="${modes[tab] === m ? 'on' : ''}">${label}</button>`).join('');
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   document.body.classList.toggle('tab-jeux', tab === 'jeux');
-  $('search').placeholder = tab === 'mots' ? 'Rechercher (mot, définition, livre…)' : 'Rechercher (texte, auteur, livre, tag…)';
-  $('btnAdd').setAttribute('aria-label', tab === 'mots' ? 'Ajouter un mot' : 'Ajouter un extrait');
+  document.body.classList.toggle('tab-livres', tab === 'livres');
+  $('search').placeholder = tab === 'mots' ? 'Rechercher (mot, définition, livre…)'
+    : tab === 'livres' ? 'Rechercher (titre, écrivain, année…)' : 'Rechercher (texte, auteur, livre, tag…)';
+  $('btnAdd').setAttribute('aria-label', tab === 'mots' ? 'Ajouter un mot' : tab === 'livres' ? 'Ajouter un livre' : 'Ajouter un extrait');
 }
 renderModes();
 
@@ -1107,6 +1334,7 @@ $('modes').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-mode]');
   if (!b) return;
   modes[tab] = b.dataset.mode;
+  if (b.dataset.mode !== 'tags') activeTag = null; // filtre par thème seulement dans « Par thème »
   renderModes();
   render();
 });
@@ -1128,6 +1356,10 @@ $('tagBar').addEventListener('click', (e) => {
   render();
 });
 $('list').addEventListener('click', (e) => {
+  const lv = e.target.closest('[data-livre]');
+  if (lv) { e.preventDefault(); openBook(lv.dataset.livre); return; }
+  const au = e.target.closest('[data-auteur]');
+  if (au) { e.preventDefault(); openAuthor(au.dataset.auteur); return; }
   const b = e.target.closest('.thumb');
   if (b) openDetail(b.dataset.id);
   const w = e.target.closest('.word-row');
@@ -1137,8 +1369,19 @@ $('list').addEventListener('click', (e) => {
 $('list').addEventListener('toggle', loadThumbs, true);
 
 /* ---------- Feuilles (écrans) ---------- */
-function openSheet(id) { $(id).classList.add('open'); $(id).scrollTop = 0; document.body.style.overflow = 'hidden'; }
-function closeSheet(id) { $(id).classList.remove('open'); if (!document.querySelector('.sheet.open')) document.body.style.overflow = ''; }
+// Le dernier écran ouvert passe devant les autres (ex. un extrait ouvert depuis la fiche d'un livre)
+let sheetZ = 10;
+function openSheet(id) {
+  const el = $(id);
+  if (!el.classList.contains('top')) el.style.zIndex = String(++sheetZ);
+  el.classList.add('open');
+  el.scrollTop = 0;
+  document.body.style.overflow = 'hidden';
+}
+function closeSheet(id) {
+  $(id).classList.remove('open');
+  if (!document.querySelector('.sheet.open')) { document.body.style.overflow = ''; sheetZ = 10; }
+}
 
 /* ---------- Formulaire ---------- */
 function clearPreviews() {
@@ -1179,7 +1422,7 @@ $('ocrStatus').addEventListener('click', (e) => {
   runTagSuggest($('fText').value.trim());
 });
 
-function openForm(item) {
+function openForm(item, prefill) {
   if (!canWrite()) return;
   editing = item || null;
   pendingPhotos = [];
@@ -1196,7 +1439,7 @@ function openForm(item) {
   $('ocrStatus').textContent = '';
 
   // Pré-remplir avec le dernier livre saisi pour gagner du temps
-  const last = item || [...items].sort((a, b) => time(b.created_at) - time(a.created_at))[0] || {};
+  const last = item || prefill || [...items].sort((a, b) => time(b.created_at) - time(a.created_at))[0] || {};
   $('fAuthor').value = last.author || '';
   $('fTitle').value = last.title || '';
   $('fPage').value = item ? item.page || '' : '';
@@ -1213,7 +1456,7 @@ function openForm(item) {
   openSheet('formSheet');
 }
 
-$('btnAdd').addEventListener('click', () => (tab === 'mots' ? openWordForm(null) : openForm(null)));
+$('btnAdd').addEventListener('click', () => (tab === 'mots' ? openWordForm(null) : tab === 'livres' ? openBookForm(null) : openForm(null)));
 
 /* ---------- Jeux (QCM à partir des extraits et des mots de l'utilisateur) ---------- */
 const games = {
@@ -1581,7 +1824,7 @@ const BIOS = 'bios';
 const bioKey = (author) => norm(upAuthor(author));   // « Victor Hugo » et « Hugo, Victor » = même auteur
 const bioValid = {};   // bios validées déjà lues : « compte|clé » → texte
 const bioDraft = {};   // propositions de l'IA pas encore validées (cette session seulement)
-const bioState = { d: null, wd: null };
+const bioState = { d: null, wd: null, au: null };
 try { localStorage.removeItem('bios'); } catch (e) { /* ancien cache, plus utilisé */ }
 
 function resetBio(p, author) {
@@ -1691,7 +1934,7 @@ async function retryBio(p) {
   if (draft && bioState[p] === author) displayBio(p, draft, false);
 }
 
-for (const p of ['d', 'wd']) {
+for (const p of ['d', 'wd', 'au']) {
   $(p + 'BioBtn').addEventListener('click', () => showBio(p));
   $(p + 'BioOk').addEventListener('click', () => validateBio(p));
   $(p + 'BioRetry').addEventListener('click', () => retryBio(p));
@@ -1710,6 +1953,702 @@ for (const p of ['d', 'wd']) {
     $(p + 'BioActions').hidden = !!viewing;
   });
 }
+
+/* ---------- Écrivains et livres (tables « auteurs » et « livres », voir supabase-livres.sql) ----------
+   Les extraits et les mots gardent le nom de l'écrivain et le titre en texte (recherche, jeux, partage…)
+   et sont reliés à leur fiche par auteur_id / livre_id. Les fiches font foi : quand on corrige un nom
+   ou un titre, le texte de tous les extraits et mots concernés suit. */
+const AUTEURS = 'auteurs';
+const LIVRES = 'livres';
+const authorKey = (name) => bioKey(name);   // même clé que les bios : « Victor Hugo » = « Hugo, Victor »
+const titleKey = (t) => norm(t).replace(/’/g, "'").replace(/\s+/g, ' ');
+const cleanName = (x) => (x || '').trim().replace(/\s+/g, ' ');
+const STATUTS = [['en_cours', '📖 En cours'], ['a_lire', '📌 À lire'], ['lu', '✅ Lu']];
+const statutLabel = (s) => (STATUTS.find(([k]) => k === s) || [, ''])[1];
+const auteurById = (id) => auteurs.find((a) => a.id === id);
+const livreById = (id) => livres.find((l) => l.id === id);
+const findAuteur = (name) => { const k = authorKey(name); return k ? auteurs.find((a) => a.name_key === k) : null; };
+const findLivre = (auteurId, title) => {
+  const k = titleKey(title);
+  return livres.find((l) => (l.auteur_id || null) === (auteurId || null) && l.title_key === k);
+};
+const livreAuteur = (l) => (l && l.auteur_id ? auteurById(l.auteur_id) : null);
+const stars = (r) => (r ? '★'.repeat(r) + '☆'.repeat(5 - r) : '');
+const plur = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+
+function cacheLib() { if (!viewing) cachePut('kv', 'lib', { auteurs, livres }).catch(() => {}); }
+function upsertLocal(arr, row) { const i = arr.findIndex((x) => x.id === row.id); if (i >= 0) arr[i] = row; else arr.push(row); }
+function cacheAll() {
+  cachePut('kv', 'rows', items).catch(() => {});
+  cachePut('kv', 'words', words).catch(() => {});
+  cacheLib();
+}
+
+async function ensureAuteur(name) {
+  name = cleanName(name);
+  if (!name) return null;
+  const found = findAuteur(name);
+  if (found) return found;
+  const name_key = authorKey(name);
+  let { data, error } = await sb.from(AUTEURS).insert({ name, name_key }).select().single();
+  // Créé entre-temps (autre appareil) : on reprend celui qui existe
+  if (error && error.code === '23505') ({ data, error } = await sb.from(AUTEURS).select('*').eq('user_id', user.id).eq('name_key', name_key).single());
+  if (error) throw error;
+  upsertLocal(auteurs, data);
+  return data;
+}
+
+// Livre créé automatiquement : « lu » si la lecture date de plus de 2 mois, sinon « en cours »
+const autoStatus = (d) => (d && Date.now() - time(d) > 60 * 864e5 ? 'lu' : 'en_cours');
+
+async function ensureLivre(auteur, title, readDate, withStart = true) {
+  title = cleanName(title);
+  if (!title) return null;
+  const auteur_id = auteur ? auteur.id : null;
+  const found = findLivre(auteur_id, title);
+  if (found) return found;
+  const title_key = titleKey(title);
+  const started_on = withStart && readDate ? String(readDate).slice(0, 10) : null;
+  let { data, error } = await sb.from(LIVRES).insert({ auteur_id, title, title_key, status: autoStatus(readDate), started_on }).select().single();
+  if (error && error.code === '23505') {
+    let q = sb.from(LIVRES).select('*').eq('user_id', user.id).eq('title_key', title_key);
+    q = auteur_id ? q.eq('auteur_id', auteur_id) : q.is('auteur_id', null);
+    ({ data, error } = await q.single());
+  }
+  if (error) throw error;
+  upsertLocal(livres, data);
+  return data;
+}
+
+// Champs à enregistrer dans un extrait ou un mot : nom et titre tels qu'écrits sur les fiches, et liens
+async function linkFields(author, title, readDate, withStart = true) {
+  if (libMissing || !sb || !user) return {};
+  const a = await ensureAuteur(author);
+  const l = await ensureLivre(a, title, readDate, withStart);
+  return { author: a ? a.name : '', title: l ? l.title : '', auteur_id: a ? a.id : null, livre_id: l ? l.id : null };
+}
+
+// Ce que devraient contenir les champs écrivain / livre d'un extrait ou d'un mot (null : rien à changer)
+async function wantedLink(it) {
+  const l = it.livre_id && livreById(it.livre_id);
+  let want;
+  if (l) {
+    const a = livreAuteur(l);
+    want = { auteur_id: a ? a.id : null, livre_id: l.id, author: a ? a.name : '', title: l.title };
+  } else if (it.auteur_id && auteurById(it.auteur_id) && !cleanName(it.title)) {
+    want = { auteur_id: it.auteur_id, livre_id: null, author: auteurById(it.auteur_id).name, title: '' };
+  } else if (cleanName(it.author) || cleanName(it.title)) {
+    // Rangement automatique : la date de début reste vide (les extraits sont parcourus du plus récent au plus ancien)
+    want = await linkFields(it.author, it.title, it.read_date || it.created_at, false);
+  } else {
+    want = { auteur_id: null, livre_id: null, author: '', title: '' };
+  }
+  const diff = Object.keys(want).some((k) => (it[k] || null) !== (want[k] || null));
+  return diff ? want : null;
+}
+
+// Rattache les extraits et les mots à leurs fiches et aligne leur texte sur les fiches.
+// Sans risque si interrompu : reprend au prochain lancement. Une seule synchronisation à la fois.
+let syncChain = Promise.resolve();
+function syncLibrary() {
+  const run = syncChain.then(doSync);
+  syncChain = run.catch(() => {});
+  return run;
+}
+async function doSync() {
+  if (libMissing || viewing || !sb || !user || !navigator.onLine) return;
+  const uid = user.id;
+  let changed = 0;
+  try {
+    for (const [table, arr] of [[TABLE, items], [WORDS, wordsMissing ? [] : words]]) {
+      const groups = new Map(); // changement → lignes concernées
+      for (const it of arr) {
+        const want = await wantedLink(it);
+        if (!want) continue;
+        const k = JSON.stringify(want);
+        if (!groups.has(k)) groups.set(k, { want, rows: [] });
+        groups.get(k).rows.push(it);
+      }
+      for (const { want, rows } of groups.values()) {
+        if (!user || user.id !== uid || viewing) return;
+        if (rows.length > 20) setStatus('Rangement des livres et écrivains…');
+        for (let i = 0; i < rows.length; i += 100) {
+          const chunk = rows.slice(i, i + 100);
+          const { error } = await sb.from(table).update(want).in('id', chunk.map((r) => r.id));
+          if (error) throw error;
+          chunk.forEach((r) => Object.assign(r, want));
+          changed += chunk.length;
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('Rangement des livres interrompu', e);
+  }
+  setStatus('');
+  if (user && user.id === uid && !viewing) {
+    cacheAll();
+    if (changed) { render(); fillDatalists(); }
+  }
+}
+
+// Après une correction : supprime l'ancien livre devenu vide (créé automatiquement, sans rien de saisi)
+// puis l'ancien écrivain devenu vide. Les livres « à lire » et ceux qui ont une note, un avis… sont gardés.
+async function pruneLib(livreId, auteurId) {
+  if (libMissing || viewing) return;
+  try {
+    const l = livreId && livreById(livreId);
+    if (l && !itemsOf(l).length && !wordsOf(l).length && l.status !== 'a_lire'
+        && !l.rating && !l.review && l.year == null && !l.finished_on) {
+      const { error } = await sb.from(LIVRES).delete().eq('id', l.id);
+      if (!error) { livres = livres.filter((x) => x.id !== l.id); auteurId = auteurId || l.auteur_id; }
+    }
+    const a = auteurId && auteurById(auteurId);
+    if (a && !livres.some((x) => x.auteur_id === a.id) && ![...items, ...words].some((x) => x.auteur_id === a.id)) {
+      const { error } = await sb.from(AUTEURS).delete().eq('id', a.id);
+      if (!error) auteurs = auteurs.filter((x) => x.id !== a.id);
+    }
+    cacheLib();
+    fillDatalists();
+  } catch (e) { /* ignoré : rien de grave si un livre vide reste */ }
+}
+
+// Bio validée : suit l'écrivain quand son nom change (si les deux fiches en ont une, on garde celle de destination)
+async function moveBio(oldKey, newKey, newName) {
+  if (!oldKey || oldKey === newKey) return;
+  try {
+    const { data: dst, error } = await sb.from(BIOS).select('author_key').eq('user_id', user.id).eq('author_key', newKey).maybeSingle();
+    if (error) return; // table « bios » absente
+    if (dst) await sb.from(BIOS).delete().eq('user_id', user.id).eq('author_key', oldKey);
+    else await sb.from(BIOS).update({ author_key: newKey, author: upAuthor(newName) }).eq('user_id', user.id).eq('author_key', oldKey);
+  } catch (e) { /* ignoré */ }
+  delete bioValid[user.id + '|' + oldKey];
+  delete bioValid[user.id + '|' + newKey];
+  gameStats = null; // rechargé à l'ouverture des jeux
+}
+
+// Colonnes « couverture » absentes (supabase-livres.sql pas réexécuté) : message clair
+const coverError = (e) => (/cover/i.test((e && e.message) || '') ? new Error('photo de couverture pas encore activée : réexécutez supabase-livres.sql dans Supabase (voir README)') : e);
+const coverPaths = (l) => [l && l.cover_path, l && l.cover_thumb].filter(Boolean);
+
+// Réunit deux fiches livre : les extraits et mots de « src » passent sur « dst », puis « src » est supprimé
+async function mergeLivre(src, dst) {
+  const fill = {};
+  for (const f of ['year', 'started_on', 'finished_on', 'rating']) if (dst[f] == null && src[f] != null) fill[f] = src[f];
+  if (!dst.review && src.review) fill.review = src.review;
+  const moveCover = !dst.cover_path && !!src.cover_path;
+  if (moveCover) { fill.cover_path = src.cover_path; fill.cover_thumb = src.cover_thumb; }
+  if (Object.keys(fill).length) {
+    const { data, error } = await sb.from(LIVRES).update({ ...fill, updated_at: new Date().toISOString() }).eq('id', dst.id).select().single();
+    if (error) throw error;
+    upsertLocal(livres, data);
+  }
+  for (const [table, arr] of [[TABLE, items], [WORDS, words]]) {
+    if (table === WORDS && wordsMissing) continue;
+    const { error } = await sb.from(table).update({ livre_id: dst.id }).eq('livre_id', src.id);
+    if (error) throw error;
+    arr.forEach((x) => { if (x.livre_id === src.id) x.livre_id = dst.id; });
+  }
+  const { error } = await sb.from(LIVRES).delete().eq('id', src.id);
+  if (error) throw error;
+  livres = livres.filter((l) => l.id !== src.id);
+  if (!moveCover) await removeFiles(coverPaths(src));
+}
+
+// Réunit deux fiches écrivain (même personne écrite de deux façons)
+async function mergeAuteur(src, dst) {
+  for (const l of livres.filter((x) => x.auteur_id === src.id)) {
+    const twin = livres.find((x) => x.auteur_id === dst.id && x.title_key === l.title_key);
+    if (twin) { await mergeLivre(l, twin); continue; }
+    const { data, error } = await sb.from(LIVRES).update({ auteur_id: dst.id, updated_at: new Date().toISOString() }).eq('id', l.id).select().single();
+    if (error) throw error;
+    upsertLocal(livres, data);
+  }
+  for (const [table, arr] of [[TABLE, items], [WORDS, words]]) {
+    if (table === WORDS && wordsMissing) continue;
+    const { error } = await sb.from(table).update({ auteur_id: dst.id }).eq('auteur_id', src.id);
+    if (error) throw error;
+    arr.forEach((x) => { if (x.auteur_id === src.id) x.auteur_id = dst.id; });
+  }
+  await moveBio(src.name_key, dst.name_key, dst.name);
+  const { error } = await sb.from(AUTEURS).delete().eq('id', src.id);
+  if (error) throw error;
+  auteurs = auteurs.filter((a) => a.id !== src.id);
+}
+
+// Corrige le nom d'un écrivain partout ; renvoie la fiche à afficher ensuite (null : annulé)
+async function renameAuteur(a, newName) {
+  newName = cleanName(newName);
+  if (!newName || newName === a.name) return a;
+  const key = authorKey(newName);
+  const other = auteurs.find((x) => x.name_key === key && x.id !== a.id);
+  if (other) {
+    if (!confirm(`« ${upAuthor(other.name)} » existe déjà. Réunir les deux fiches en une seule ?`)) return null;
+    await mergeAuteur(a, other);
+    await syncLibrary();
+    return other;
+  }
+  const { data, error } = await sb.from(AUTEURS).update({ name: newName, name_key: key, updated_at: new Date().toISOString() }).eq('id', a.id).select().single();
+  if (error) throw error;
+  upsertLocal(auteurs, data);
+  await moveBio(a.name_key, key, newName);
+  await syncLibrary();
+  return data;
+}
+
+// Enregistre la fiche d'un livre (nouveau si l === null) ; renvoie le livre à afficher (null : annulé)
+async function saveLivre(l, f) {
+  const a = await ensureAuteur(f.author);
+  const auteur_id = a ? a.id : null;
+  const meta = { year: f.year, status: f.status, started_on: f.started_on, finished_on: f.finished_on, rating: f.rating, review: f.review };
+  const twin = livres.find((x) => (!l || x.id !== l.id) && (x.auteur_id || null) === auteur_id && x.title_key === titleKey(f.title));
+  if (twin) {
+    if (!l) { toast('Ce livre est déjà dans votre bibliothèque'); return twin; }
+    if (!confirm(`« ${twin.title} »${a ? ' de ' + upAuthor(a.name) : ''} existe déjà. Réunir les deux fiches en une seule ?`)) return null;
+    const oldAuteur = l.auteur_id;
+    await mergeLivre(l, twin);
+    // Les champs laissés vides n'effacent pas ce que l'autre fiche contenait déjà
+    const keep = Object.fromEntries(Object.entries(meta).filter(([, v]) => v != null && v !== ''));
+    const before = livreById(twin.id) || twin;
+    if (f.cover) {
+      const p = await uploadPhoto(f.cover);
+      Object.assign(keep, { cover_path: p.image_path, cover_thumb: p.thumb_path });
+    }
+    const { data, error } = await sb.from(LIVRES).update({ ...keep, updated_at: new Date().toISOString() }).eq('id', twin.id).select().single();
+    if (error) throw coverError(error);
+    if (f.cover) await removeFiles(coverPaths(before));
+    upsertLocal(livres, data);
+    await syncLibrary();
+    if (oldAuteur !== auteur_id) await pruneLib(null, oldAuteur);
+    return data;
+  }
+  const row = { ...meta, title: f.title, title_key: titleKey(f.title), auteur_id };
+  let uploaded = [];
+  if (f.cover === null) Object.assign(row, { cover_path: null, cover_thumb: null });
+  else if (f.cover) {
+    const p = await uploadPhoto(f.cover);
+    Object.assign(row, { cover_path: p.image_path, cover_thumb: p.thumb_path });
+    uploaded = [p.image_path, p.thumb_path];
+  }
+  const { data, error } = l
+    ? await sb.from(LIVRES).update({ ...row, updated_at: new Date().toISOString() }).eq('id', l.id).select().single()
+    : await sb.from(LIVRES).insert(row).select().single();
+  if (error) { await removeFiles(uploaded); throw coverError(error); }
+  upsertLocal(livres, data);
+  if (l && f.cover !== undefined) await removeFiles(coverPaths(l)); // ancienne couverture remplacée ou retirée
+  if (l) await syncLibrary();
+  if (l && l.auteur_id && l.auteur_id !== auteur_id) await pruneLib(null, l.auteur_id);
+  return data;
+}
+
+async function updateLivre(l, fields) {
+  const { data, error } = await sb.from(LIVRES).update({ ...fields, updated_at: new Date().toISOString() }).eq('id', l.id).select().single();
+  if (error) throw error;
+  upsertLocal(livres, data);
+  cacheLib();
+  render();
+  return data;
+}
+
+// Sauvegarde : livres avec le nom de l'écrivain (les identifiants changent d'une base à l'autre)
+function exportLivre(l) {
+  const a = livreAuteur(l);
+  return { title: l.title, author: a ? a.name : '', year: l.year, status: l.status, started_on: l.started_on,
+    finished_on: l.finished_on, rating: l.rating, review: l.review || '', created_at: l.created_at };
+}
+
+async function importLivres(list) {
+  if (libMissing || !list.length) return;
+  for (const b of list) {
+    if (!b || !cleanName(b.title)) continue;
+    const a = await ensureAuteur(b.author);
+    const existed = findLivre(a ? a.id : null, b.title);
+    const l = existed || await ensureLivre(a, b.title, null);
+    // Livre déjà présent : on complète seulement les champs vides
+    const fill = {};
+    for (const f of ['year', 'started_on', 'finished_on', 'rating']) if (l[f] == null && b[f] != null) fill[f] = b[f];
+    if (!l.review && b.review) fill.review = b.review;
+    if (!existed && STATUTS.some(([k]) => k === b.status)) fill.status = b.status;
+    if (!l.cover_path && b.cover) {
+      try {
+        const image = await dataURLToBlob(b.cover);
+        const p = await uploadPhoto({ image, thumb: b.cover_thumb ? await dataURLToBlob(b.cover_thumb) : image });
+        Object.assign(fill, { cover_path: p.image_path, cover_thumb: p.thumb_path });
+      } catch (e) { /* couverture illisible : ignorée */ }
+    }
+    if (!Object.keys(fill).length) continue;
+    const { data, error } = await sb.from(LIVRES).update(fill).eq('id', l.id).select().single();
+    if (!error) upsertLocal(livres, data);
+    else if (fill.cover_path) await removeFiles([fill.cover_path, fill.cover_thumb]);
+  }
+  cacheLib();
+  render();
+  fillDatalists();
+}
+
+// Titres proposés : ceux de l'écrivain saisi, sinon tous
+function filterTitles(author) {
+  const opts = (arr) => [...new Set(arr.filter(Boolean))].sort(collator.compare).map((v) => `<option value="${esc(v)}">`).join('');
+  if (libMissing) { $('titlesList').innerHTML = opts([...items, ...words].map((i) => i.title)); return; }
+  const a = cleanName(author) && findAuteur(author);
+  $('titlesList').innerHTML = opts((a ? livres.filter((l) => l.auteur_id === a.id) : livres).map((l) => l.title));
+}
+for (const id of ['fAuthor', 'wAuthor']) $(id).addEventListener('input', (e) => filterTitles(e.target.value));
+for (const id of ['fTitle', 'wTitle']) $(id).addEventListener('focus', () => filterTitles($(id === 'fTitle' ? 'fAuthor' : 'wAuthor').value));
+
+/* ---------- Onglet Livres ---------- */
+const itemsOf = (l) => items.filter((x) => x.livre_id === l.id);
+const wordsOf = (l) => words.filter((x) => x.livre_id === l.id);
+
+function bookRowHTML(l, showAuthor = true) {
+  const a = livreAuteur(l);
+  const ne = itemsOf(l).length, nw = wordsOf(l).length;
+  const sub = [showAuthor && a && upAuthor(a.name), ne && plur(ne, 'extrait'), nw && plur(nw, 'mot')].filter(Boolean).join(' · ');
+  const cover = l.cover_thumb ? `<img data-path="${esc(l.cover_thumb)}" alt="">` : '📖';
+  return `<button class="word-row book-row" data-livre="${esc(l.id)}"><span class="cover-mini">${cover}</span><span class="book-txt">`
+    + `<b>${esc(l.title)}</b>${l.year ? `<small>${esc(l.year)}</small>` : ''}`
+    + (l.rating ? ` <span class="stars" style="font-size:13px">${stars(l.rating)}</span>` : '')
+    + `<span class="def">${esc(sub || ' ')}</span></span></button>`;
+}
+const byTitle = (a, b) => collator.compare(a.title, b.title);
+
+function renderLivres() {
+  const main = $('list');
+  if (libMissing) {
+    main.innerHTML = `<div class="empty"><p style="font-size:40px;margin:0">📚</p>${viewing
+      ? '<p>La bibliothèque de ce compte n\'est pas disponible.</p>'
+      : '<p>La bibliothèque n\'est pas encore activée dans Supabase.</p><p>Exécutez le fichier <code>supabase-livres.sql</code> dans Supabase → SQL Editor (voir README), puis rouvrez l\'app : vos extraits et vos mots seront rangés automatiquement par livre et par écrivain.</p>'}</div>`;
+    return;
+  }
+  if (!livres.length) {
+    main.innerHTML = `<div class="empty"><p style="font-size:40px;margin:0">📚</p><p>Aucun livre pour l'instant.</p>${viewing ? '' : '<p>Les livres de vos extraits et de vos mots apparaissent ici automatiquement. Touchez <b>+</b> pour ajouter un livre à lire.</p>'}</div>`;
+    return;
+  }
+  const q = norm($('search').value);
+  const list = livres.filter((l) => !q || norm([l.title, (livreAuteur(l) || {}).name, upAuthor((livreAuteur(l) || {}).name), l.year].join(' ')).includes(q));
+  if (!list.length) { main.innerHTML = '<div class="empty">Aucun résultat.</div>'; return; }
+  const mode = modes.livres;
+  if (mode === 'alpha') {
+    main.innerHTML = `<div style="margin-top:6px">${[...list].sort(byTitle).map((l) => bookRowHTML(l)).join('')}</div>`;
+  } else if (mode === 'auteur') {
+    const openAll = !!q;
+    main.innerHTML = groupBy(list, (l) => (livreAuteur(l) ? upAuthor(livreAuteur(l).name) : '~')).map(([name, arr]) => {
+      const a = livreAuteur(arr[0]);
+      return `<details class="group" ${openAll ? 'open' : ''}>
+        <summary><span>${esc(a ? name : 'Sans écrivain')}</span><span class="count">${arr.length}</span></summary>
+        ${a ? `<div class="group-link"><button class="small" data-auteur="${esc(a.id)}">👤 Fiche de l'écrivain</button></div>` : ''}
+        <div class="book">${arr.sort(byTitle).map((l) => bookRowHTML(l, false)).join('')}</div>
+      </details>`;
+    }).join('');
+  } else {
+    // Par statut : en cours, à lire, puis lus (les plus récemment finis d'abord)
+    const lastDate = (l) => time(l.finished_on || l.updated_at);
+    main.innerHTML = STATUTS.map(([k, label]) => {
+      const arr = list.filter((l) => l.status === k);
+      if (!arr.length) return '';
+      arr.sort(k === 'lu' ? (a, b) => lastDate(b) - lastDate(a) || byTitle(a, b) : byTitle);
+      return `<details class="group" open>
+        <summary><span>${label}</span><span class="count">${arr.length}</span></summary>
+        <div class="book">${arr.map((l) => bookRowHTML(l)).join('')}</div>
+      </details>`;
+    }).join('');
+  }
+  loadThumbs();
+}
+
+/* ---------- Fiche d'un livre ---------- */
+let currentBook = null;
+
+function openBook(id) {
+  const l = livreById(id);
+  if (!l) return;
+  showBook(l);
+  openSheet('bookSheet');
+}
+
+function showBook(l) {
+  currentBook = l;
+  const a = livreAuteur(l);
+  $('bkTitle').textContent = l.title;
+  $('bkAuthor').textContent = a ? upAuthor(a.name) : 'Écrivain non indiqué';
+  $('bkAuthor').classList.toggle('linkable', !!a);
+  $('bkStatus').innerHTML = `<span class="status-chip">${statutLabel(l.status)}</span>`;
+  $('bkInfo').textContent = [l.year && 'Paru en ' + l.year, l.started_on && 'Commencé le ' + formatDate(l.started_on),
+    l.finished_on && 'Fini le ' + formatDate(l.finished_on)].filter(Boolean).join(' · ');
+  showBookCover(l);
+  $('bkRate').querySelectorAll('button').forEach((b) => { b.classList.toggle('on', +b.dataset.star <= (l.rating || 0)); b.disabled = !!viewing; });
+  $('bkReview').textContent = l.review || (viewing ? 'Pas d\'avis.' : 'Pas encore d\'avis.');
+  $('bkReview').classList.toggle('hint', !l.review);
+  $('bkReviewBtn').textContent = l.review ? '✏️ Modifier' : '✍️ Donner mon avis';
+  if (!$('bkReviewEditor').hidden && reviewBookId !== l.id) closeReviewEditor();
+  const ex = itemsOf(l).sort(byPage);
+  const ws = wordsOf(l).sort(byWord);
+  $('bkExTitle').textContent = plur(ex.length, 'extrait');
+  $('bkExtraits').innerHTML = ex.map((it) => thumbHTML(it, pageLabel(it))).join('');
+  $('bkExBlock').style.display = ex.length ? '' : 'none';
+  $('bkWordsTitle').textContent = plur(ws.length, 'mot');
+  $('bkWords').innerHTML = ws.map((w) => wordRowHTML(w, false)).join('');
+  $('bkWordsBlock').style.display = ws.length ? '' : 'none';
+  $('bkDelete').style.display = ex.length || ws.length ? 'none' : '';
+  if (ex.length) loadThumbs('#bkExtraits');
+}
+
+let bookCoverUrl = null;
+let bookCoverPath = null;
+function showBookCover(l) {
+  if (bookCoverPath === (l.cover_path || null)) return; // déjà affichée
+  bookCoverPath = l.cover_path || null;
+  if (bookCoverUrl) { URL.revokeObjectURL(bookCoverUrl); bookCoverUrl = null; }
+  $('bkCover').hidden = true;
+  $('bkCover').removeAttribute('src');
+  if (!l.cover_path) return;
+  getBlob(l.cover_path).then((blob) => {
+    if (bookCoverPath !== l.cover_path) return;
+    bookCoverUrl = URL.createObjectURL(blob);
+    $('bkCover').src = bookCoverUrl;
+    $('bkCover').hidden = false;
+  }).catch(() => {});
+}
+$('bkCover').addEventListener('click', () => { if (bookCoverUrl) { $('zoomImg').src = bookCoverUrl; $('zoom').classList.add('open'); } });
+
+// Note : un toucher enregistre tout de suite (même étoile touchée à nouveau : sans note)
+$('bkRate').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-star]');
+  const l = currentBook;
+  if (!b || !l || !canWrite()) return;
+  const r = +b.dataset.star === l.rating ? null : +b.dataset.star;
+  try { await updateLivre(l, { rating: r }); toast(r ? `Noté ${r}/5` : 'Note retirée'); }
+  catch (err) { toast('Note non enregistrée : ' + errMsg(err)); }
+});
+
+// Avis : écrit directement sur la fiche
+let reviewBookId = null;
+function closeReviewEditor() {
+  reviewBookId = null;
+  $('bkReviewEditor').hidden = true;
+  $('bkReview').hidden = false;
+  $('bkReviewBtn').hidden = false;
+}
+$('bkReviewBtn').addEventListener('click', () => {
+  if (!currentBook || !canWrite()) return;
+  reviewBookId = currentBook.id;
+  $('bkReviewText').value = currentBook.review || '';
+  $('bkReview').hidden = true;
+  $('bkReviewBtn').hidden = true;
+  $('bkReviewEditor').hidden = false;
+  $('bkReviewText').focus();
+});
+$('bkReviewCancel').addEventListener('click', closeReviewEditor);
+$('bkReviewSave').addEventListener('click', async () => {
+  const l = livreById(reviewBookId);
+  if (!l || !canWrite()) return;
+  $('bkReviewSave').disabled = true;
+  try {
+    await updateLivre(l, { review: $('bkReviewText').value.trim() });
+    closeReviewEditor();
+    showBook(livreById(l.id) || l);
+    toast('Avis enregistré');
+  } catch (err) { toast('Avis non enregistré : ' + errMsg(err)); }
+  $('bkReviewSave').disabled = false;
+});
+
+$('bookClose').addEventListener('click', () => { closeReviewEditor(); closeSheet('bookSheet'); });
+$('bkAuthor').addEventListener('click', () => { const a = livreAuteur(currentBook); if (a) openAuthor(a.id); });
+$('bkExtraits').addEventListener('click', (e) => { const b = e.target.closest('.thumb'); if (b) openDetail(b.dataset.id); });
+$('bkWords').addEventListener('click', (e) => { const b = e.target.closest('.word-row'); if (b) openWordDetail(b.dataset.id); });
+const bookPrefill = () => ({ author: (livreAuteur(currentBook) || {}).name || '', title: currentBook.title });
+$('bkAddEx').addEventListener('click', () => openForm(null, bookPrefill()));
+$('bkAddWord').addEventListener('click', () => openWordForm(null, bookPrefill()));
+$('bkEdit').addEventListener('click', () => openBookForm(currentBook));
+$('bkDelete').addEventListener('click', async () => {
+  const l = currentBook;
+  if (!l || !canWrite()) return;
+  // Un livre qui a encore des extraits ou des mots serait recréé : il faut d'abord les supprimer ou les déplacer
+  if (itemsOf(l).length || wordsOf(l).length) { toast("Ce livre a encore des extraits ou des mots."); return; }
+  if (!confirm(`Supprimer « ${l.title} » de votre bibliothèque ?`)) return;
+  const { error } = await sb.from(LIVRES).delete().eq('id', l.id);
+  if (error) { toast('Suppression impossible : ' + errMsg(error)); return; }
+  livres = livres.filter((x) => x.id !== l.id);
+  await removeFiles(coverPaths(l));
+  cacheLib();
+  closeSheet('bookSheet');
+  render();
+  fillDatalists();
+  toast('Livre supprimé');
+});
+
+/* ---------- Fiche d'un écrivain ---------- */
+let currentAuthor = null;
+
+function openAuthor(id) {
+  const a = auteurById(id);
+  if (!a) return;
+  showAuthor(a);
+  openSheet('authorSheet');
+}
+
+function showAuthor(a) {
+  const same = currentAuthor && currentAuthor.id === a.id && bioState.au === a.name;
+  currentAuthor = a;
+  $('auName').textContent = upAuthor(a.name);
+  const books = livres.filter((l) => l.auteur_id === a.id).sort((x, y) => (x.year || 9999) - (y.year || 9999) || byTitle(x, y));
+  const looseEx = items.filter((x) => x.auteur_id === a.id && !x.livre_id).sort((x, y) => time(y.created_at) - time(x.created_at));
+  const looseW = words.filter((x) => x.auteur_id === a.id && !x.livre_id).sort(byWord);
+  const ne = items.filter((x) => x.auteur_id === a.id).length;
+  const nw = words.filter((x) => x.auteur_id === a.id).length;
+  $('auInfo').textContent = [plur(books.length, 'livre'), ne && plur(ne, 'extrait'), nw && plur(nw, 'mot')].filter(Boolean).join(' · ');
+  if (!same) resetBio('au', a.name); // ne pas refermer la bio à chaque mise à jour de la liste
+  $('auBooks').innerHTML = books.map((l) => bookRowHTML(l, false)).join('') || '<p class="hint">Aucun livre.</p>';
+  $('auLooseEx').innerHTML = looseEx.map((it) => thumbHTML(it, it.page ? 'p. ' + it.page : '')).join('');
+  $('auLooseWords').innerHTML = looseW.map((w) => wordRowHTML(w, false)).join('');
+  $('auLoose').style.display = looseEx.length || looseW.length ? '' : 'none';
+  $('auDelete').style.display = books.length || ne || nw ? 'none' : '';
+  loadThumbs('#auBooks');
+  if (looseEx.length) loadThumbs('#auLooseEx');
+}
+
+$('authorClose').addEventListener('click', () => closeSheet('authorSheet'));
+$('auBooks').addEventListener('click', (e) => { const b = e.target.closest('[data-livre]'); if (b) openBook(b.dataset.livre); });
+$('auLooseEx').addEventListener('click', (e) => { const b = e.target.closest('.thumb'); if (b) openDetail(b.dataset.id); });
+$('auLooseWords').addEventListener('click', (e) => { const b = e.target.closest('.word-row'); if (b) openWordDetail(b.dataset.id); });
+$('auRename').addEventListener('click', async () => {
+  const a = currentAuthor;
+  if (!a || !canWrite()) return;
+  // On part du nom tel qu'il a été saisi (pas de la forme affichée « NOM Prénom »)
+  const name = prompt("Nom de l'écrivain (ex. « Victor Hugo », ou « Hugo, Victor » pour un nom composé) :\nIl sera corrigé dans tous ses livres, extraits et mots.", a.name);
+  if (name == null || !cleanName(name) || cleanName(name) === a.name) return;
+  $('auRename').disabled = true;
+  try {
+    const next = await renameAuteur(a, name);
+    if (next) { showAuthor(next); render(); fillDatalists(); toast('Nom corrigé partout'); }
+  } catch (e) {
+    toast('Correction impossible : ' + errMsg(e));
+    refresh();
+  }
+  $('auRename').disabled = false;
+});
+$('auDelete').addEventListener('click', async () => {
+  const a = currentAuthor;
+  if (!a || !canWrite()) return;
+  if (livres.some((l) => l.auteur_id === a.id) || [...items, ...words].some((x) => x.auteur_id === a.id)) { toast('Cet écrivain a encore des livres, extraits ou mots.'); return; }
+  if (!confirm(`Supprimer la fiche de ${upAuthor(a.name)} ?`)) return;
+  const { error } = await sb.from(AUTEURS).delete().eq('id', a.id);
+  if (error) { toast('Suppression impossible : ' + errMsg(error)); return; }
+  auteurs = auteurs.filter((x) => x.id !== a.id);
+  cacheLib();
+  closeSheet('authorSheet');
+  render();
+  fillDatalists();
+  toast('Écrivain supprimé');
+});
+
+// Fiches ouvertes : mises à jour quand les données changent
+function refreshFiches() {
+  if ($('bookSheet').classList.contains('open') && currentBook) {
+    const l = livreById(currentBook.id);
+    if (l) showBook(l); else closeSheet('bookSheet');
+  }
+  if ($('authorSheet').classList.contains('open') && currentAuthor) {
+    const a = auteurById(currentAuthor.id);
+    if (a) showAuthor(a); else closeSheet('authorSheet');
+  }
+}
+
+/* ---------- Formulaire d'un livre ---------- */
+let editingBook = null;
+let bfRating = null;
+
+function setStars(r) {
+  bfRating = r || null;
+  $('bfStars').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.star <= (bfRating || 0)));
+}
+$('bfStars').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-star]');
+  if (b) setStars(+b.dataset.star === bfRating ? null : +b.dataset.star); // 2e toucher sur la même étoile : sans note
+});
+$('bfStatus').addEventListener('change', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  if ($('bfStatus').value === 'lu' && !$('bfEnd').value) $('bfEnd').value = today;
+  if ($('bfStatus').value === 'en_cours' && !$('bfStart').value) $('bfStart').value = today;
+});
+
+let bfCover;       // undefined : inchangée, null : retirée, { image, thumb } : nouvelle photo
+let bfCoverUrl = null;
+function showFormCover(blob) {
+  if (bfCoverUrl) { URL.revokeObjectURL(bfCoverUrl); bfCoverUrl = null; }
+  $('bfCoverImg').hidden = !blob;
+  if (blob) { bfCoverUrl = URL.createObjectURL(blob); $('bfCoverImg').src = bfCoverUrl; } else $('bfCoverImg').removeAttribute('src');
+  $('bfCoverDel').hidden = !blob;
+  $('bfCoverBtn').textContent = blob ? '📷 Changer la couverture' : '📷 Photo de la couverture';
+}
+$('bfCoverBtn').addEventListener('click', () => $('bfCoverInput').click());
+$('bfCoverInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const img = await loadImage(file);
+    bfCover = { image: await resize(img, 1200, 0.82), thumb: await resize(img, 240, 0.72) };
+    showFormCover(bfCover.image);
+  } catch (err) { toast('Impossible de lire cette image.'); }
+});
+$('bfCoverDel').addEventListener('click', () => { bfCover = null; showFormCover(null); });
+
+function openBookForm(l) {
+  if (!canWrite()) return;
+  if (libMissing) { toast("Exécutez d'abord supabase-livres.sql dans Supabase (voir README)."); return; }
+  editingBook = l || null;
+  const a = livreAuteur(l);
+  $('bookFormTitle').textContent = l ? 'Modifier le livre' : 'Nouveau livre';
+  $('bfTitle').value = l ? l.title : '';
+  $('bfAuthor').value = a ? a.name : '';
+  $('bfHint').style.display = l ? '' : 'none';
+  $('bfYear').value = l && l.year ? l.year : '';
+  $('bfStatus').value = l ? l.status : 'a_lire';
+  $('bfStart').value = l ? l.started_on || '' : '';
+  $('bfEnd').value = l ? l.finished_on || '' : '';
+  $('bfReview').value = l ? l.review || '' : '';
+  setStars(l ? l.rating : null);
+  bfCover = undefined;
+  showFormCover(null);
+  if (l && l.cover_path) getBlob(l.cover_path).then((b) => { if (editingBook === l && bfCover === undefined) showFormCover(b); }).catch(() => {});
+  openSheet('bookFormSheet');
+  if (!l) setTimeout(() => $('bfTitle').focus(), 50);
+}
+
+$('bookFormCancel').addEventListener('click', () => closeSheet('bookFormSheet'));
+$('bookFormSave').addEventListener('click', async () => {
+  if (!canWrite()) return;
+  const title = cleanName($('bfTitle').value);
+  if (!title) { toast('Écrivez le titre.'); $('bfTitle').focus(); return; }
+  const y = $('bfYear').value.trim();
+  if (y && !/^-?\d{1,4}$/.test(y)) { toast("L'année de parution doit être un nombre (ex. 1951)."); return; }
+  const f = {
+    title, author: $('bfAuthor').value, year: y ? +y : null, status: $('bfStatus').value,
+    started_on: $('bfStart').value || null, finished_on: $('bfEnd').value || null,
+    rating: bfRating, review: $('bfReview').value.trim(), cover: bfCover,
+  };
+  const btn = $('bookFormSave');
+  btn.disabled = true;
+  btn.textContent = '⏳';
+  const wasEditing = editingBook;
+  try {
+    const l = await saveLivre(wasEditing, f);
+    if (l) {
+      cacheLib();
+      closeSheet('bookFormSheet');
+      render();
+      fillDatalists();
+      if (wasEditing && l.id !== wasEditing.id) { closeSheet('bookSheet'); openBook(l.id); }
+      else if (!wasEditing) openBook(l.id);
+      toast(wasEditing ? 'Livre modifié' : 'Livre ajouté');
+    }
+  } catch (e) {
+    toast("Erreur d'enregistrement : " + errMsg(e));
+    refresh();
+  }
+  btn.disabled = false;
+  btn.textContent = 'Enregistrer';
+});
 
 async function suggestTagsWithAI(texte) {
   const data = await callAI({
@@ -1813,6 +2752,7 @@ $('formSave').addEventListener('click', async () => {
       btn.textContent = '⏳ Lecture du texte…';
       await Promise.all(photos.map((p) => p.aiPromise));
     }
+    Object.assign(data, await linkFields(data.author, data.title, data.read_date));
     if (joined) {
       // Un seul extrait : texte réuni, numéros de page « 42-43 », photos assemblées
       if (!$('fText').value.trim()) fillJoined();
@@ -1831,6 +2771,7 @@ $('formSave').addEventListener('click', async () => {
       await removeFiles(oldPaths);
       setItem(row);
       current = row;
+      if (row.livre_id !== wasEditing.livre_id || row.auteur_id !== wasEditing.auteur_id) await pruneLib(wasEditing.livre_id, wasEditing.auteur_id);
     } else {
       const base = Date.now();
       for (let i = 0; i < photos.length; i++) {
@@ -1880,9 +2821,13 @@ function showDetail(it) {
   }).catch(() => toast('Photo indisponible hors connexion'));
   $('dTitle').textContent = it.title || 'Sans titre';
   $('dAuthor').textContent = upAuthor(it.author) || 'AUTEUR INCONNU';
+  $('dTitle').classList.toggle('linkable', !!(it.livre_id && livreById(it.livre_id)));
+  $('dAuthor').classList.toggle('linkable', !!(it.auteur_id && auteurById(it.auteur_id)));
   resetBio('d', it.author);
   $('dInfo').textContent = [it.page && 'Page ' + it.page, it.read_date && 'Lu le ' + formatDate(it.read_date)].filter(Boolean).join(' · ');
-  $('dTags').innerHTML = (it.tags || []).map((t) => `<span class="chip">#${esc(capTag(t))}</span>`).join('');
+  // Thèmes de l'extrait : affichés seulement quand on classe par thème
+  const showTags = tab === 'extraits' && modes.extraits === 'tags';
+  $('dTags').innerHTML = showTags ? (it.tags || []).map((t) => `<span class="chip">#${esc(capTag(t))}</span>`).join('') : '';
   $('dText').textContent = it.ocr_text || '';
   $('dText').style.display = it.ocr_text ? '' : 'none';
   $('dCopy').style.display = it.ocr_text ? '' : 'none';
@@ -1896,6 +2841,12 @@ function shareText(it) {
 }
 
 $('detailClose').addEventListener('click', () => closeSheet('detailSheet'));
+const noFiche = () => toast(libMissing ? 'Fiches des livres pas encore activées : exécutez supabase-livres.sql (voir README)' : 'Fiche en cours de préparation, réessayez dans un instant.');
+$('dTitle').addEventListener('click', () => {
+  if (!current || !current.title) return;
+  if (current.livre_id && livreById(current.livre_id)) openBook(current.livre_id); else noFiche();
+});
+$('dAuthor').addEventListener('click', () => { if (current && current.auteur_id && auteurById(current.auteur_id)) openAuthor(current.auteur_id); });
 $('dEdit').addEventListener('click', () => openForm(current));
 $('dCopy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(shareText(current)); toast('Texte copié'); }
@@ -1977,7 +2928,7 @@ function renderWords() {
     const openAll = !!q || !!activeTag;
     main.innerHTML = groupBy(list, (w) => w.title || 'Sans livre').map(([title, arr]) => `
       <details class="group" ${openAll ? 'open' : ''}>
-        <summary><span><i>${esc(title)}</i><br><small style="font-weight:400;color:var(--muted)">${esc([...new Set(arr.map((i) => upAuthor(i.author)).filter(Boolean))].join(', '))}</small></span><span class="count">${arr.length}</span></summary>
+        <summary><span><i>${esc(title)}</i><br><small style="font-weight:400;color:var(--muted)">${esc([...new Set(arr.map((i) => upAuthor(i.author)).filter(Boolean))].join(', '))}</small></span><span class="count">${arr.length}</span>${infoBtn('livre', groupLivre(arr))}</summary>
         <div class="book">${arr.sort(byWord).map((w) => wordRowHTML(w, false)).join('')}</div>
       </details>`).join('');
   } else {
@@ -2000,13 +2951,13 @@ function setWord(row) {
 let editingWord = null;
 let currentWord = null;
 
-function openWordForm(w) {
+function openWordForm(w, prefill) {
   if (!canWrite()) return;
   if (wordsMissing) { toast('Exécutez d\'abord supabase-mots.sql dans Supabase (voir README).'); return; }
   editingWord = w || null;
   $('wordFormTitle').textContent = w ? 'Modifier le mot' : 'Nouveau mot';
   // Pré-remplir avec le dernier livre saisi (extrait ou mot)
-  const last = w || [...items, ...words].sort((a, b) => time(b.created_at) - time(a.created_at))[0] || {};
+  const last = w || prefill || [...items, ...words].sort((a, b) => time(b.created_at) - time(a.created_at))[0] || {};
   $('wWord').value = w ? w.word || '' : '';
   $('wDef').value = w ? w.definition || '' : '';
   $('wLang').value = w ? w.language || '' : '';
@@ -2091,6 +3042,7 @@ $('wordSave').addEventListener('click', async () => {
   btn.disabled = true;
   btn.textContent = '⏳';
   try {
+    Object.assign(data, await linkFields(data.author, data.title, data.read_date));
     const query = wasEditing
       ? sb.from(WORDS).update({ ...data, updated_at: new Date().toISOString() }).eq('id', wasEditing.id)
       : sb.from(WORDS).insert(data);
@@ -2101,6 +3053,7 @@ $('wordSave').addEventListener('click', async () => {
     }
     setWord(row);
     if (wasEditing) showWordDetail(row);
+    if (wasEditing && (row.livre_id !== wasEditing.livre_id || row.auteur_id !== wasEditing.auteur_id)) await pruneLib(wasEditing.livre_id, wasEditing.auteur_id);
   } catch (e) {
     toast("Erreur d'enregistrement : " + errMsg(e));
     btn.disabled = false; btn.textContent = 'Enregistrer';
@@ -2138,6 +3091,8 @@ function showWordDetail(w) {
   $('wdContextBlock').style.display = w.context ? '' : 'none';
   $('wdTitle').textContent = w.title || '';
   $('wdAuthor').textContent = upAuthor(w.author);
+  $('wdTitle').classList.toggle('linkable', !!(w.livre_id && livreById(w.livre_id)));
+  $('wdAuthor').classList.toggle('linkable', !!(w.auteur_id && auteurById(w.auteur_id)));
   resetBio('wd', w.author);
   $('wdInfo').textContent = [w.page && 'Page ' + w.page, w.read_date && 'Lu le ' + formatDate(w.read_date)].filter(Boolean).join(' · ');
   $('wdTags').innerHTML = (w.tags || []).map((t) => `<span class="chip">#${esc(t)}</span>`).join('');
@@ -2155,6 +3110,11 @@ function wordShareText(w) {
 }
 
 $('wordDetailClose').addEventListener('click', () => closeSheet('wordDetailSheet'));
+$('wdTitle').addEventListener('click', () => {
+  if (!currentWord || !currentWord.title) return;
+  if (currentWord.livre_id && livreById(currentWord.livre_id)) openBook(currentWord.livre_id); else noFiche();
+});
+$('wdAuthor').addEventListener('click', () => { if (currentWord && currentWord.auteur_id && auteurById(currentWord.auteur_id)) openAuthor(currentWord.auteur_id); });
 $('wdEdit').addEventListener('click', () => openWordForm(currentWord));
 $('wdCopy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(wordShareText(currentWord)); toast('Copié'); }
@@ -2191,8 +3151,8 @@ const dataURLToBlob = (url) => fetch(url).then((r) => r.blob());
 
 function updateStats() {
   const n = items.length;
-  const authors = new Set(items.map((i) => i.author).filter(Boolean)).size;
-  const books = new Set(items.map((i) => i.title).filter(Boolean)).size;
+  const authors = libMissing ? new Set(items.map((i) => i.author).filter(Boolean)).size : auteurs.length;
+  const books = libMissing ? new Set(items.map((i) => i.title).filter(Boolean)).size : livres.length;
   const nw = words.length;
   $('stats').textContent = (viewing ? 'Compte de ' + viewing.email + ' : ' : '')
     + `${n} extrait${n > 1 ? 's' : ''}, ${nw} mot${nw > 1 ? 's' : ''}, ${books} livre${books > 1 ? 's' : ''}, ${authors} auteur${authors > 1 ? 's' : ''}.`;
@@ -2261,9 +3221,11 @@ async function viewAccount(acc) {
   document.body.classList.toggle('readonly', !!viewing);
   $('viewBanner').hidden = !viewing;
   $('viewEmail').textContent = viewing ? viewing.email : '';
-  ['settingsSheet', 'detailSheet', 'wordDetailSheet', 'formSheet', 'wordSheet'].forEach(closeSheet);
+  ['settingsSheet', 'detailSheet', 'wordDetailSheet', 'formSheet', 'wordSheet', 'bookSheet', 'authorSheet', 'bookFormSheet'].forEach(closeSheet);
   items = [];
   words = [];
+  auteurs = [];
+  livres = [];
   activeTag = null;
   $('search').value = '';
   render();
@@ -2297,21 +3259,35 @@ function saveBackup(file) {
 
 $('btnExport').addEventListener('click', async () => {
   if (preparedBackup) { saveBackup(preparedBackup); return; }
-  if (!items.length && !words.length) { toast('Rien à sauvegarder.'); return; }
+  if (!items.length && !words.length && !livres.length) { toast('Rien à sauvegarder.'); return; }
   const btn = $('btnExport');
   btn.disabled = true;
   try {
     // Fichier construit morceau par morceau pour limiter la mémoire utilisée
-    const parts = [JSON.stringify({ app: 'mes-extraits', version: 3, exportedAt: new Date().toISOString() }).slice(0, -1) + ',"items":['];
+    const parts = [JSON.stringify({ app: 'mes-extraits', version: 4, exportedAt: new Date().toISOString() }).slice(0, -1) + ',"items":['];
     for (let i = 0; i < items.length; i++) {
       btn.textContent = `⏳ Préparation ${i + 1}/${items.length}…`;
-      const { image_path, thumb_path, user_id, ...rest } = items[i];
+      const { image_path, thumb_path, user_id, auteur_id, livre_id, ...rest } = items[i];
       const image = await blobToDataURL(await getBlob(image_path));
       const thumb = await blobToDataURL(await getBlob(thumb_path));
       parts.push((i ? ',' : '') + JSON.stringify({ ...rest, image, thumb }));
     }
     // Les mots (sans photo) sont ajoutés à la fin du fichier
-    parts.push('],"words":' + JSON.stringify(words.map(({ user_id, ...rest }) => rest)) + '}');
+    parts.push('],"words":' + JSON.stringify(words.map(({ user_id, auteur_id, livre_id, ...rest }) => rest))
+      + ',"livres":[');
+    for (let i = 0; i < livres.length; i++) {
+      const l = livres[i];
+      const e = exportLivre(l);
+      if (l.cover_path) {
+        btn.textContent = `⏳ Couvertures ${i + 1}/${livres.length}…`;
+        try {
+          e.cover = await blobToDataURL(await getBlob(l.cover_path));
+          if (l.cover_thumb) e.cover_thumb = await blobToDataURL(await getBlob(l.cover_thumb));
+        } catch (err) { /* couverture indisponible : le livre est quand même sauvegardé */ }
+      }
+      parts.push((i ? ',' : '') + JSON.stringify(e));
+    }
+    parts.push(']}');
     const name = `extraits-${new Date().toISOString().slice(0, 10)}.json`;
     preparedBackup = new File(parts, name, { type: 'application/json' });
     btn.textContent = '💾 Enregistrer la sauvegarde';
@@ -2395,7 +3371,8 @@ $('importInput').addEventListener('change', async (e) => {
     const data = JSON.parse(await file.text());
     if (data.app !== 'mes-extraits' || !Array.isArray(data.items)) throw new Error('format');
     const importedWords = Array.isArray(data.words) ? data.words : [];
-    if (!confirm(`Importer ${data.items.length} extrait(s)` + (importedWords.length ? ` et ${importedWords.length} mot(s)` : '') + ' ? Les éléments déjà présents sont conservés.')) return;
+    const importedBooks = Array.isArray(data.livres) ? data.livres : [];
+    if (!confirm(`Importer ${data.items.length} extrait(s)` + (importedWords.length ? `, ${importedWords.length} mot(s)` : '') + (importedBooks.length ? `, ${importedBooks.length} livre(s)` : '') + ' ? Les éléments déjà présents sont conservés.')) return;
     btn.disabled = true;
     const list = [];
     for (const it of data.items) {
@@ -2405,6 +3382,9 @@ $('importInput').addEventListener('change', async (e) => {
     }
     const { added, skipped } = await uploadItems(list, (i, n) => { btn.textContent = `⏳ Envoi ${i}/${n}…`; });
     const w = await uploadWords(importedWords);
+    btn.textContent = '⏳ Livres…';
+    await syncLibrary();
+    await importLivres(importedBooks);
     toast(`${added} extrait(s) importé(s)` + (skipped ? `, ${skipped} déjà présent(s)` : '')
       + (importedWords.length ? ` · ${w.added} mot(s) importé(s)` + (w.skipped ? `, ${w.skipped} déjà présent(s)` : '') : ''));
     updateStats();
@@ -2669,6 +3649,8 @@ $('btnLogout').addEventListener('click', async () => {
   $('adminBlock').style.display = 'none';
   items = [];
   words = [];
+  auteurs = [];
+  livres = [];
   await cacheClear('blobs').catch(() => {});
   await cacheClear('kv').catch(() => {});
   thumbUrls.forEach((u) => URL.revokeObjectURL(u));
