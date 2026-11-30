@@ -1262,8 +1262,8 @@ function render() {
 function renderList() {
   if (tab === 'jeux') renderModes();
   const src = tab === 'mots' ? words : items;
-  // Les thèmes ne s'affichent qu'en mode « Par thème »
-  const allTags = tab !== 'extraits' || modes.extraits !== 'tags' ? [] : [...new Set(src.flatMap((i) => i.tags || []))].sort(collator.compare);
+  // Plus de barre de thèmes : en mode « Par thème », chaque thème est un groupe avec son nombre d'extraits
+  const allTags = [];
   if (activeTag && !allTags.includes(activeTag)) activeTag = null;
   $('tagBar').innerHTML = allTags.map((t) => `<button class="chip ${t === activeTag ? 'on' : ''}" data-tag="${esc(t)}">#${esc(capTag(t))}</button>`).join('');
   if (tab === 'mots') { renderWords(); return; }
