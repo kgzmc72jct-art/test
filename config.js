@@ -7,4 +7,7 @@
 window.APP_CONFIG = {
   supabaseUrl: 'https://gufhytakvoyytfuuuvga.supabase.co',
   supabaseAnonKey: 'sb_publishable_iRVJ4eXmAWPSkrME2k816g_DzWz61GC',
+  // Adresse qui reçoit les remarques (bouton « 💬 Envoyer une remarque ») — visible par les utilisateurs de l'app.
+  // Laisser vide ('') pour masquer le bouton.
+  feedbackEmail: 'valerie@fautra.com',
 };

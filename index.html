@@ -664,6 +664,7 @@
     <div class="section-title">Administrateur : comptes des utilisateurs (lecture seule)</div>
     <div id="accounts"></div>
   </div>
+  <div class="actions" id="feedbackRow"><button class="primary" id="btnFeedback">💬 Envoyer une remarque</button></div>
   <div class="actions"><button id="btnReport">📊 Rapport mensuel</button></div>
   <div class="actions"><button id="btnGuide">📖 Revoir le guide</button></div>
   <div class="actions"><button id="btnPassword">🔑 Changer mon mot de passe</button></div>
@@ -716,6 +717,7 @@
 
     <h3>⚙︎ Réglages</h3>
     <p>Le bouton <b>⚙︎</b> en haut permet de faire une sauvegarde, de revoir ce guide et de se déconnecter.</p>
+    <p class="feedback-hint">Un problème, une idée ? <b>⚙︎ → 💬 Envoyer une remarque</b>.</p>
 
     <div class="actions"><button class="primary" id="guideClose" type="button">C'est parti !</button></div>
   </div>
@@ -3777,6 +3779,36 @@ async function openReport() {
 }
 $('btnReport').addEventListener('click', openReport);
 $('reportClose').addEventListener('click', () => closeSheet('reportSheet'));
+
+/* ---------- Remarques des testeurs : e-mail prérempli ---------- */
+const APP_VERSION = 'v41'; // à garder identique au numéro de VERSION de sw.js
+const FEEDBACK_EMAIL = (CFG.feedbackEmail || '').trim();
+if (!FEEDBACK_EMAIL) {
+  $('feedbackRow').hidden = true;
+  document.querySelectorAll('.feedback-hint').forEach((x) => { x.hidden = true; });
+}
+function feedbackMail() {
+  const ua = navigator.userAgent;
+  const appareil = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'autre';
+  const installee = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches ? 'oui' : 'non (navigateur)';
+  const body = [
+    'Bonjour,',
+    '',
+    'Ma remarque (ce que je faisais, ce qui s\'est passé, ce que j\'attendais) :',
+    '',
+    '',
+    '',
+    '(Si possible, joignez une capture d\'écran.)',
+    '',
+    '——',
+    'Compte : ' + (user ? user.email : 'non connecté'),
+    'Appareil : ' + appareil + ' · app installée : ' + installee,
+    'Version : ' + APP_VERSION + ' · écran : ' + tab,
+    'Navigateur : ' + ua,
+  ].join('\n');
+  return 'mailto:' + FEEDBACK_EMAIL + '?subject=' + encodeURIComponent('Mon carnet de lecture — remarque') + '&body=' + encodeURIComponent(body);
+}
+$('btnFeedback').addEventListener('click', () => { location.href = feedbackMail(); });
 
 /* ---------- Guide de bienvenue ---------- */
 const guideKey = () => 'guideVu:' + (user ? user.id : '');
