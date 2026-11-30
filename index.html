@@ -759,7 +759,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
+<script src="supabase-2.118.0.js"></script>
 <script>
 'use strict';
 
@@ -772,7 +772,24 @@ const CFG = window.APP_CONFIG || {};
 // Arrivée par le lien « mot de passe oublié » (à lire avant que Supabase ne nettoie l'adresse)
 const recoveryLink = /type=recovery/.test(location.hash);
 const configured = !!(CFG.supabaseUrl && CFG.supabaseAnonKey && !/VOTRE/.test(CFG.supabaseUrl + CFG.supabaseAnonKey));
-const sb = configured && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
+// Délai maximum par requête : une connexion qui ne répond plus ne bloque jamais l'app.
+// Lecture IA : jusqu'à 150 s (limite des fonctions Supabase) ; photos : 90 s ; le reste : 25 s.
+const TIMEOUT_MSG = 'Délai dépassé : la connexion est trop lente, réessayez.';
+function timedFetch(input, init = {}) {
+  const url = typeof input === 'string' ? input : (input && input.url) || '';
+  const ms = /\/functions\/v1\//.test(url) ? 150000 : /\/storage\/v1\//.test(url) ? 90000 : 25000;
+  const ctrl = new AbortController();
+  const outer = init.signal;
+  if (outer) { if (outer.aborted) ctrl.abort(); else outer.addEventListener('abort', () => ctrl.abort(), { once: true }); }
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, ms);
+  return fetch(input, { ...init, signal: ctrl.signal })
+    .catch((e) => { throw timedOut ? new Error(TIMEOUT_MSG) : e; })
+    .finally(() => clearTimeout(timer));
+}
+const sb = configured && window.supabase
+  ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { global: { fetch: timedFetch } })
+  : null;
 let user = null;
 
 /* ---------- Cache local (IndexedDB) : lecture rapide et hors connexion ---------- */
@@ -919,10 +936,18 @@ async function processPhoto(file) {
 let aiUnavailable = false;
 let aiChain = Promise.resolve();
 
+// Erreur réseau d'une fonction Supabase (délai dépassé, pas de connexion) : message compréhensible
+function fnNetError(error) {
+  const c = error && error.context;
+  if (c instanceof Error) return c.message === TIMEOUT_MSG ? TIMEOUT_MSG : 'Connexion impossible : vérifiez internet et réessayez.';
+  return null;
+}
+
 async function readWithAI(blob) {
   const image = (await blobToDataURL(blob)).split(',')[1];
   const { data, error } = await sb.functions.invoke('lire-texte', { body: { image } });
   if (error) {
+    if (fnNetError(error)) throw new Error(fnNetError(error));
     let msg = error.message;
     const status = error.context && error.context.status;
     try { msg = (await error.context.json()).error || msg; } catch (e) { /* réponse non JSON */ }
@@ -1084,6 +1109,7 @@ function formatDate(iso) {
 
 function canWrite() {
   if (viewing) { toast('Lecture seule : revenez à votre compte pour modifier.'); return false; }
+  if (sb && !user && navigator.onLine) { toast('Reconnectez-vous pour modifier.'); openSheet('loginSheet'); return false; }
   if (!sb || !user || !navigator.onLine) { toast('Connexion internet requise'); return false; }
   return true;
 }
@@ -1105,6 +1131,7 @@ const MODES = {
 const modes = { extraits: 'author', mots: 'alpha', jeux: 'livre', livres: 'statut' };
 let auteurs = [];       // écrivains (table « auteurs »)
 let livres = [];        // livres (table « livres »)
+let lastRefresh = Date.now(); // dernière synchronisation avec Supabase
 let libMissing = true;  // tables pas encore créées (supabase-livres.sql) : l'app fonctionne comme avant
 let activeTag = null;
 let editing = null;     // extrait en cours de modification
@@ -1131,6 +1158,7 @@ const isMissingTable = (e) => !!e && (e.code === '42P01' || e.code === 'PGRST205
 
 async function refresh() {
   if (!sb || !user) return;
+  lastRefresh = Date.now();
   setStatus('Synchronisation…');
   const uid = ownerId();
   const mine = !viewing; // la copie locale ne contient que VOS données
@@ -1423,7 +1451,7 @@ function showPreviews() {
 }
 
 function updateTextBlock() {
-  const multi = !editing && pendingPhotos.length > 1 && !isJoined();
+  const multi = !editing && (pendingPhotos.length > 1 || !!(pendingPhotos[0] && pendingPhotos[0].multiPart)) && !isJoined();
   $('textBlock').style.display = multi ? 'none' : '';
   $('multiHint').style.display = multi ? '' : 'none';
   $('joinRow').style.display = !editing && pendingPhotos.length > 1 ? '' : 'none';
@@ -1472,7 +1500,51 @@ function openForm(item, prefill) {
   showPreviews();
   updateTextBlock();
   openSheet('formSheet');
+  if (startDraft('formSheet', item && item.id)) toast(item ? 'Modification non enregistrée retrouvée' : 'Brouillon retrouvé (texte seulement : reprenez la photo)');
 }
+
+/* ---------- Brouillons : une saisie en cours survit si l'iPhone ferme l'app ----------
+   Seuls les champs texte sont gardés (pas les photos), sur ce téléphone, 14 jours au plus. */
+const DRAFT_FIELDS = {
+  formSheet: ['fText', 'fAuthor', 'fTitle', 'fPage', 'fDate', 'fTags'],
+  wordSheet: ['wWord', 'wContext', 'wDef', 'wLang', 'wAuthor', 'wTitle', 'wPage', 'wDate'],
+};
+const DRAFT_MAIN = { formSheet: ['fText'], wordSheet: ['wWord', 'wContext', 'wDef'] }; // un brouillon sans ces champs ne vaut pas la peine
+const draftKeys = { formSheet: null, wordSheet: null };
+const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+
+function saveDraft(sheet) {
+  const k = draftKeys[sheet];
+  if (!k || !$(sheet).classList.contains('open')) return;
+  const v = { t: Date.now() };
+  DRAFT_FIELDS[sheet].forEach((id) => { v[id] = $(id).value; });
+  try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* stockage plein : tant pis */ }
+}
+// Ouverture du formulaire : reprend le brouillon s'il contient une saisie différente
+function startDraft(sheet, id) {
+  draftKeys[sheet] = `brouillon:${user ? user.id : ''}:${sheet}:${id || 'nouveau'}`;
+  const d = lsGet(draftKeys[sheet]);
+  if (!d || Date.now() - d.t > 14 * 864e5) return false;
+  if (!DRAFT_MAIN[sheet].some((f) => (d[f] || '').trim())) return false;
+  if (DRAFT_FIELDS[sheet].every((f) => (d[f] || '') === $(f).value)) return false;
+  DRAFT_FIELDS[sheet].forEach((f) => { if (typeof d[f] === 'string') $(f).value = d[f]; });
+  return true;
+}
+function clearDraft(sheet) {
+  if (draftKeys[sheet]) try { localStorage.removeItem(draftKeys[sheet]); } catch (e) { /* ignoré */ }
+  draftKeys[sheet] = null;
+}
+const draftTimers = {};
+for (const sheet of Object.keys(DRAFT_FIELDS)) {
+  DRAFT_FIELDS[sheet].forEach((id) => $(id).addEventListener('input', () => {
+    clearTimeout(draftTimers[sheet]);
+    draftTimers[sheet] = setTimeout(() => saveDraft(sheet), 400);
+  }));
+}
+// L'iPhone peut fermer l'app dès qu'elle passe en arrière-plan : on garde la saisie à ce moment-là
+const saveAllDrafts = () => Object.keys(DRAFT_FIELDS).forEach(saveDraft);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveAllDrafts(); });
+window.addEventListener('pagehide', saveAllDrafts);
 
 $('btnAdd').addEventListener('click', () => (tab === 'mots' ? openWordForm(null) : tab === 'livres' ? openBookForm(null) : openForm(null)));
 
@@ -1825,6 +1897,7 @@ $('btnPaste').addEventListener('click', async () => {
 async function callAI(body) {
   const { data, error } = await sb.functions.invoke('lire-texte', { body });
   if (error) {
+    if (fnNetError(error)) throw new Error(fnNetError(error));
     let msg = error.message;
     try { msg = (await error.context.json()).error || msg; } catch (e) { /* réponse non JSON */ }
     if (error.context && error.context.status === 404) msg = "Fonction « lire-texte » non installée dans Supabase (voir README)";
@@ -2775,7 +2848,7 @@ $('tagSuggest').addEventListener('click', (e) => {
   }
 });
 
-$('formCancel').addEventListener('click', () => { clearPreviews(); pendingPhotos = []; closeSheet('formSheet'); });
+$('formCancel').addEventListener('click', () => { clearDraft('formSheet'); clearPreviews(); pendingPhotos = []; closeSheet('formSheet'); });
 
 $('formSave').addEventListener('click', async () => {
   if (!canWrite()) return;
@@ -2795,6 +2868,7 @@ $('formSave').addEventListener('click', async () => {
   let photos = pendingPhotos;
   const wasEditing = editing;
   const joined = isJoined();
+  let savedCount = 0;
   try {
     if (photos.some((p) => p.aiPromise && p.text === undefined)) {
       btn.textContent = '⏳ Lecture du texte…';
@@ -2810,22 +2884,28 @@ $('formSave').addEventListener('click', async () => {
     if (wasEditing) {
       const update = { ...data, ocr_text: $('fText').value.trim(), updated_at: new Date().toISOString() };
       const oldPaths = [];
+      let newPaths = [];
       if (photos[0]) {
-        Object.assign(update, await uploadPhoto(photos[0]));
+        const p = await uploadPhoto(photos[0]);
+        Object.assign(update, p);
+        newPaths = [p.image_path, p.thumb_path];
         oldPaths.push(wasEditing.image_path, wasEditing.thumb_path);
       }
       const { data: row, error } = await sb.from(TABLE).update(update).eq('id', wasEditing.id).select().single();
-      if (error) throw error;
+      // Échec : la nouvelle photo envoyée ne doit pas rester orpheline dans le stockage
+      if (error) { await removeFiles(newPaths); throw error; }
       await removeFiles(oldPaths);
       setItem(row);
       current = row;
       if (row.livre_id !== wasEditing.livre_id || row.auteur_id !== wasEditing.auteur_id) await pruneLib(wasEditing.livre_id, wasEditing.auteur_id);
     } else {
       const base = Date.now();
+      // Plusieurs photos = plusieurs extraits : chaque photo garde son propre texte, même si on réessaie plus tard avec une seule restante
+      if (photos.length > 1) photos.forEach((p) => { p.multiPart = true; });
       for (let i = 0; i < photos.length; i++) {
         btn.textContent = photos.length > 1 ? `⏳ ${i + 1}/${photos.length}` : '⏳';
         const paths = await uploadPhoto(photos[i]);
-        const single = photos.length === 1;
+        const single = photos.length === 1 && !photos[i].multiPart;
         const ocr_text = single ? $('fText').value.trim() : photos[i].text || '';
         const page = single ? data.page : data.page || photos[i].page || '';
         // Décalage d'1 ms pour garder l'ordre des photos
@@ -2833,9 +2913,18 @@ $('formSave').addEventListener('click', async () => {
         const { data: row, error } = await sb.from(TABLE).insert({ ...data, ...paths, ocr_text, page, created_at }).select().single();
         if (error) { await removeFiles([paths.image_path, paths.thumb_path]); throw error; }
         setItem(row);
+        // Photo enregistrée : retirée de la liste, pour qu'un nouvel essai ne crée pas de doublon
+        if (!joined) { pendingPhotos = pendingPhotos.filter((p) => p !== photos[i]); savedCount++; }
       }
     }
   } catch (e) {
+    if (savedCount) {
+      showPreviews();
+      updateTextBlock();
+      toast(`${savedCount} extrait(s) enregistré(s). Erreur pour les autres : ${errMsg(e)} — touchez Enregistrer pour réessayer.`);
+      btn.disabled = false; btn.textContent = 'Enregistrer';
+      return;
+    }
     toast("Erreur d'enregistrement : " + errMsg(e));
     btn.disabled = false; btn.textContent = 'Enregistrer';
     return;
@@ -2845,6 +2934,7 @@ $('formSave').addEventListener('click', async () => {
   pendingPhotos = [];
   closeSheet('formSheet');
   if (wasEditing) showDetail(current);
+  clearDraft('formSheet');
   toast(wasEditing ? 'Extrait modifié' : (photos.length > 1 ? photos.length + ' extraits ajoutés' : 'Extrait ajouté'));
 });
 
@@ -3019,7 +3109,8 @@ function openWordForm(w, prefill) {
   $('wTags').value = w ? (w.tags || []).join(', ') : '';
   $('wNote').value = w ? w.note || '' : '';
   openSheet('wordSheet');
-  if (!w) setTimeout(() => $('wWord').focus(), 50);
+  if (startDraft('wordSheet', w && w.id)) toast(w ? 'Modification non enregistrée retrouvée' : 'Brouillon retrouvé');
+  else if (!w) setTimeout(() => $('wWord').focus(), 50);
 }
 
 /* ---------- Mots : définition et langue par l'IA ---------- */
@@ -3065,7 +3156,7 @@ $('wContext').addEventListener('blur', autoDefine);
 $('wDef').addEventListener('focus', autoDefine);
 $('wWord').addEventListener('change', () => { if ($('wContext').value.trim()) autoDefine(); });
 
-$('wordCancel').addEventListener('click', () => closeSheet('wordSheet'));
+$('wordCancel').addEventListener('click', () => { clearDraft('wordSheet'); closeSheet('wordSheet'); });
 
 $('wordSave').addEventListener('click', async () => {
   if (!canWrite()) return;
@@ -3109,6 +3200,7 @@ $('wordSave').addEventListener('click', async () => {
   }
   btn.disabled = false; btn.textContent = 'Enregistrer';
   closeSheet('wordSheet');
+  clearDraft('wordSheet');
   toast(wasEditing ? 'Mot modifié' : 'Mot ajouté');
 });
 
@@ -3589,9 +3681,24 @@ $('pwForm').addEventListener('submit', async (e) => {
   toast('Mot de passe enregistré');
   if (pwRecovery) { pwRecovery = false; maybeShowGuide(); }
 });
+let loggingOut = false; // déconnexion demandée avec le bouton (et non session expirée)
 if (sb) sb.auth.onAuthStateChange((event) => {
   if (event === 'PASSWORD_RECOVERY' && !$('pwSheet').classList.contains('open')) openPasswordSheet(true);
+  // Session expirée ou révoquée : on redemande la connexion en gardant la copie locale affichée
+  if (event === 'SIGNED_OUT' && !loggingOut && user) setTimeout(sessionExpired, 0);
 });
+function sessionExpired() {
+  if (!user || loggingOut) return;
+  user = null;
+  viewing = null;
+  document.body.classList.remove('readonly');
+  $('viewBanner').hidden = true;
+  ['formSheet', 'wordSheet', 'bookFormSheet'].forEach(closeSheet);
+  setStatus('Session expirée : reconnectez-vous pour continuer.');
+  setLoginMode(false);
+  $('lInfo').textContent = 'Votre session a expiré : reconnectez-vous. Vos extraits sont toujours là.';
+  openSheet('loginSheet');
+}
 
 /* ---------- Rapport mensuel ---------- */
 const monthKey = (d) => { const x = new Date(d); return isNaN(x) ? null : x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); };
@@ -3686,6 +3793,7 @@ $('btnGuide').addEventListener('click', () => openSheet('guideSheet'));
 
 $('btnLogout').addEventListener('click', async () => {
   if (!confirm('Se déconnecter ? Les copies locales seront effacées de ce téléphone (vos extraits et vos mots restent dans Supabase).')) return;
+  loggingOut = true;
   if (sb) await sb.auth.signOut().catch(() => {});
   user = null;
   viewing = null;
@@ -3707,6 +3815,7 @@ $('btnLogout').addEventListener('click', async () => {
   render();
   closeSheet('settingsSheet');
   openSheet('loginSheet');
+  loggingOut = false;
 });
 
 /* ---------- Démarrage ---------- */
@@ -3737,6 +3846,26 @@ async function start() {
   await refresh();
   migrateOld();
 }
+
+// Erreur inattendue : un message plutôt qu'une app qui semble figée (au plus un message toutes les 5 s)
+let lastErrToast = 0;
+function reportError(err) {
+  if (!err || err.name === 'AbortError') return; // partage annulé, requête interrompue…
+  console.error(err);
+  if (Date.now() - lastErrToast < 5000) return;
+  lastErrToast = Date.now();
+  toast('Un problème est survenu : ' + errMsg(err));
+}
+window.addEventListener('error', (e) => { if (e.error) reportError(e.error); });
+window.addEventListener('unhandledrejection', (e) => reportError(e.reason));
+
+// Retour dans l'app (iPhone : l'app reste souvent en arrière-plan) : données remises à jour
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !user || !navigator.onLine) return;
+  if (Date.now() - lastRefresh < 60000) return;
+  if (document.querySelector('#formSheet.open, #wordSheet.open, #bookFormSheet.open')) return; // saisie en cours
+  refresh();
+});
 
 window.addEventListener('online', () => { if (user) refresh(); else if (configured && !$('loginSheet').classList.contains('open')) start().catch(() => {}); });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

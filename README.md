@@ -6,7 +6,7 @@ Application web installable (PWA) : photographiez des passages de vos livres, le
 
 Depuis Windows, ouvrez l'Explorateur à l'adresse : `\\wsl.localhost\Debian\home\sdba\lecture`
 
-Fichiers : `index.html`, `config.js`, `manifest.webmanifest`, `sw.js`, `icon-180.png`, `icon-192.png`, `icon-512.png`, `supabase-setup.sql`, `supabase-mots.sql`, `supabase-livres.sql`, `supabase/functions/lire-texte/index.ts`, `README.md`.
+Fichiers : `index.html`, `config.js`, `manifest.webmanifest`, `sw.js`, `supabase-2.118.0.js`, `icon-180.png`, `icon-192.png`, `icon-512.png`, `supabase-setup.sql`, `supabase-mots.sql`, `supabase-livres.sql`, `supabase/functions/lire-texte/index.ts`, `README.md`.
 
 ---
 
@@ -120,6 +120,9 @@ Pour retirer le rôle : `delete from public.admins;` dans le SQL Editor.
 - **Lecture du texte par l'IA** : oui.
 
 ## Mettre à jour l'app
+
+> **Novembre 2026 — application plus fiable** : renvoyez `index.html`, `sw.js`, `README.md` et le **nouveau fichier `supabase-2.118.0.js`** sur GitHub (les quatre ensemble : sans `supabase-2.118.0.js`, l'app ne démarre plus). Puis redéployez la fonction `lire-texte` (Supabase → Edge Functions → `lire-texte` → *Code* → collez le nouveau `supabase/functions/lire-texte/index.ts` → *Deploy*).
+> Ce qui change : l'app n'attend plus indéfiniment une connexion lente (délai maximum, message clair), démarre hors connexion, garde la saisie d'un extrait ou d'un mot si l'iPhone ferme l'app (texte seulement, pas les photos), ne crée plus de doublons quand on réessaie un enregistrement de plusieurs photos, et redemande la connexion quand la session a expiré sans effacer vos données.
 
 > **Novembre 2026 — recto et verso des livres** : exécutez **à nouveau** `supabase-livres.sql` dans le SQL Editor (il ajoute la 4e de couverture, sans rien effacer), puis renvoyez `index.html`, `sw.js`, `README.md` et `supabase-livres.sql` sur GitHub. Dans « Modifier le livre » : 📷 Recto (couverture) et 📷 Verso (4e de couverture).
 

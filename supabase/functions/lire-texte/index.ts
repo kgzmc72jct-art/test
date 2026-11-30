@@ -122,7 +122,8 @@ async function handle(req: Request): Promise<Response> {
 
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!apiKey) return json({ error: "Secret ANTHROPIC_API_KEY manquant dans Supabase" }, 500);
-  const client = new Anthropic({ apiKey });
+  // Délais : 60 s par essai, 1 nouvel essai au plus → réponse avant la limite de 150 s des fonctions Supabase
+  const client = new Anthropic({ apiKey, timeout: 60_000, maxRetries: 1 });
 
   try {
     if (body.action === "tags") return await suggestTags(client, body);
@@ -130,14 +131,22 @@ async function handle(req: Request): Promise<Response> {
     if (body.action === "bio") return await authorBio(client, body);
     return await readImage(client, body.image);
   } catch (e) {
+    if (e instanceof Anthropic.APIConnectionTimeoutError) return json({ error: "L'IA met trop de temps à répondre, réessayez dans un instant." }, 504);
+    if (e instanceof Anthropic.APIConnectionError) return json({ error: "L'IA est injoignable pour le moment, réessayez dans un instant." }, 503);
     if (e instanceof Anthropic.AuthenticationError) return json({ error: "Clé Anthropic invalide (secret ANTHROPIC_API_KEY)" }, 500);
     if (e instanceof Anthropic.RateLimitError) return json({ error: "Trop de demandes, réessayez dans un instant." }, 429);
+    if (e instanceof Anthropic.InternalServerError) return json({ error: "L'IA est surchargée, réessayez dans un instant." }, 503);
     if (e instanceof Anthropic.APIError) {
       const msg = e.status === 400 && /credit|billing/i.test(e.message) ? "Crédit Anthropic épuisé" : e.message;
       return json({ error: msg }, 502);
     }
     return json({ error: "Erreur : " + (e as Error).message }, 500);
   }
+}
+
+// Réponse de l'IA qui ne serait pas du JSON valide (coupée…) : message clair au lieu d'une erreur technique
+function parseJson(text: string) {
+  try { return JSON.parse(text); } catch { throw new Error("réponse de l'IA illisible, réessayez"); }
 }
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max).trim() : "");
@@ -168,7 +177,7 @@ ${texte}
   });
   const textBlock = response.content.find((b) => b.type === "text");
   if (!textBlock || textBlock.type !== "text") return json({ error: "Réponse vide" }, 502);
-  const tags = (JSON.parse(textBlock.text).tags ?? [])
+  const tags = (parseJson(textBlock.text).tags ?? [])
     .filter((t: unknown): t is string => typeof t === "string")
     .map((t: string) => t.replace(/^#/, "").trim())
     .filter(Boolean)
@@ -202,7 +211,7 @@ Donne :
   });
   const textBlock = response.content.find((b) => b.type === "text");
   if (!textBlock || textBlock.type !== "text") return json({ error: "Réponse vide" }, 502);
-  const result = JSON.parse(textBlock.text);
+  const result = parseJson(textBlock.text);
   return json({ definition: String(result.definition ?? "").trim(), langue: String(result.langue ?? "").trim().toLowerCase() });
 }
 
@@ -229,7 +238,7 @@ Attention aux auteurs vivants : n'indique une date ou un lieu de décès QUE si 
   });
   const textBlock = response.content.find((b) => b.type === "text");
   if (!textBlock || textBlock.type !== "text") return json({ error: "Réponse vide" }, 502);
-  return json({ bio: String(JSON.parse(textBlock.text).bio ?? "").trim() });
+  return json({ bio: String(parseJson(textBlock.text).bio ?? "").trim() });
 }
 
 async function readImage(client: Anthropic, image: unknown): Promise<Response> {
@@ -259,6 +268,6 @@ async function readImage(client: Anthropic, image: unknown): Promise<Response> {
 
   const textBlock = response.content.find((b) => b.type === "text");
   if (!textBlock || textBlock.type !== "text") return json({ error: "Réponse vide" }, 502);
-  const result = JSON.parse(textBlock.text);
+  const result = parseJson(textBlock.text);
   return json({ texte: result.texte ?? "", page: result.page ?? "" });
 }
