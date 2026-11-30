@@ -6,11 +6,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="Extraits">
+<meta name="apple-mobile-web-app-title" content="Mon carnet">
 <meta name="theme-color" content="#0b0e1a">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<title>Mes Extraits</title>
+<title>Mon carnet de lecture</title>
 <style>
   /* Thème « Sombre & néon » (toujours sombre) */
   :root {
@@ -28,7 +28,7 @@
   header { position: sticky; top: 0; z-index: 5; background: var(--bg);
     padding: 12px 16px 8px; border-bottom: 1px solid var(--line); }
   .row { display: flex; align-items: center; gap: 8px; }
-  h1 { font-size: 24px; margin: 0; flex: 1; font-weight: 800; letter-spacing: -.3px; }
+  h1 { font-size: 22px; margin: 0; flex: 1; font-weight: 800; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   input, textarea, select { font: inherit; color: var(--ink); background: var(--card);
     border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
   textarea { min-height: 90px; resize: vertical; }
@@ -260,7 +260,7 @@
 
 <header>
   <div class="row">
-    <h1>📚 Mes Extraits</h1>
+    <h1>📚 Mon carnet de lecture</h1>
     <button class="icon" id="btnSettings" aria-label="Réglages et sauvegarde">⚙︎</button>
   </div>
   <div class="tabs" id="tabs">
@@ -673,7 +673,7 @@
 <!-- Connexion -->
 <section class="sheet top" id="loginSheet">
   <form class="login" id="loginForm">
-    <h2>📚 Mes Extraits</h2>
+    <h2>📚 Mon carnet de lecture</h2>
     <label for="lEmail">E-mail</label>
     <input id="lEmail" type="email" autocomplete="username" required>
     <label for="lPassword">Mot de passe</label>
@@ -3384,7 +3384,7 @@ function saveBackup(file) {
     updateStats();
   };
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    navigator.share({ files: [file], title: 'Sauvegarde Mes Extraits' })
+    navigator.share({ files: [file], title: 'Sauvegarde Mon carnet de lecture' })
       .then(markDone)
       .catch((e) => { if (e.name !== 'AbortError') toast('Partage impossible'); });
   } else {

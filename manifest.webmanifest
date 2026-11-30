@@ -1,6 +1,6 @@
 {
-  "name": "Mes Extraits de lecture",
-  "short_name": "Extraits",
+  "name": "Mon carnet de lecture",
+  "short_name": "Mon carnet",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

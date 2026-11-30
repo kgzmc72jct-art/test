@@ -1,4 +1,4 @@
-# Mes Extraits — application de lecture pour iPhone
+# Mon carnet de lecture — application de lecture pour iPhone
 
 Application web installable (PWA) : photographiez des passages de vos livres, leur texte est lu automatiquement par l'IA (Claude), et tout est classé par auteur, livre, page et thèmes. Les données sont stockées dans **Supabase** (gratuit) et l'application est hébergée sur **Vercel** (gratuit).
 
