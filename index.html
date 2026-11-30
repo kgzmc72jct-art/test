@@ -664,6 +664,7 @@
     <div class="section-title">Administrateur : comptes des utilisateurs (lecture seule)</div>
     <div id="accounts"></div>
   </div>
+  <div class="actions"><button class="primary" id="btnShareApp">📤 Partager l'application</button></div>
   <div class="actions" id="feedbackRow"><button class="primary" id="btnFeedback">💬 Envoyer une remarque</button></div>
   <div class="actions"><button id="btnReport">📊 Rapport mensuel</button></div>
   <div class="actions"><button id="btnGuide">📖 Revoir le guide</button></div>
@@ -3781,7 +3782,7 @@ $('btnReport').addEventListener('click', openReport);
 $('reportClose').addEventListener('click', () => closeSheet('reportSheet'));
 
 /* ---------- Remarques des testeurs : e-mail prérempli ---------- */
-const APP_VERSION = 'v41'; // à garder identique au numéro de VERSION de sw.js
+const APP_VERSION = 'v42'; // à garder identique au numéro de VERSION de sw.js
 const FEEDBACK_EMAIL = (CFG.feedbackEmail || '').trim();
 if (!FEEDBACK_EMAIL) {
   $('feedbackRow').hidden = true;
@@ -3809,6 +3810,23 @@ function feedbackMail() {
   return 'mailto:' + FEEDBACK_EMAIL + '?subject=' + encodeURIComponent('Mon carnet de lecture — remarque') + '&body=' + encodeURIComponent(body);
 }
 $('btnFeedback').addEventListener('click', () => { location.href = feedbackMail(); });
+
+/* ---------- Partager l'application ---------- */
+const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
+const SHARE_TEXT = "Je te conseille « Mon carnet de lecture » : on photographie une page de livre et l'IA en garde le texte, classé par auteur, livre et thème. "
+  + "Ouvre le lien, puis ajoute l'app à ton écran d'accueil (iPhone : Safari → Partager → Sur l'écran d'accueil ; Android : Chrome → ⋮ → Installer l'application).";
+$('btnShareApp').addEventListener('click', async () => {
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Mon carnet de lecture', text: SHARE_TEXT, url: APP_URL }); return; }
+    catch (e) { if (e.name === 'AbortError') return; /* partage impossible : on copie le lien */ }
+  }
+  try {
+    await navigator.clipboard.writeText(SHARE_TEXT + '\n' + APP_URL);
+    toast('Lien copié : collez-le dans un message');
+  } catch (e) {
+    prompt("Copiez ce lien pour le partager :", APP_URL);
+  }
+});
 
 /* ---------- Guide de bienvenue ---------- */
 const guideKey = () => 'guideVu:' + (user ? user.id : '');
