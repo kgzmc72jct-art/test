@@ -72,7 +72,7 @@ Ouvrez http://localhost:8000 dans Edge ou Chrome sous Windows, connectez-vous et
 - Pour ne garder **qu'un passage** d'une page, soulignez-le ou encadrez-le au crayon avant la photo : seule cette partie sera transcrite.
 - Plusieurs photos d'un coup : chaque photo devient un extrait avec son propre texte.
 - **✨ Lire le texte** : relance la lecture (aussi pour les extraits déjà enregistrés, via « Modifier »).
-- **Thèmes suggérés** : dès que le texte d'une photo est lu, l'IA propose automatiquement 3 à 5 thèmes (bouton **✨ Suggérer** à côté des tags pour relancer, par ex. après un texte collé) d'après le texte de l'extrait, en réutilisant de préférence vos tags existants. Touchez une suggestion pour l'ajouter, ou « Tout ajouter ». Coût : bien moins d'un centime.
+- **Thèmes (tags)** : saisis à la main, pour les extraits comme pour les livres ; les thèmes déjà utilisés sont proposés sous le champ (un toucher les ajoute). L'IA n'intervient pas.
 - **📋 Coller** : ajoute un texte copié ailleurs (par exemple avec « Texte en direct » de l'app Photos).
 - La recherche porte aussi sur le texte des extraits.
 
@@ -120,6 +120,8 @@ Pour retirer le rôle : `delete from public.admins;` dans le SQL Editor.
 - **Lecture du texte par l'IA** : oui.
 
 ## Mettre à jour l'app
+
+> **Novembre 2026 — thèmes des livres, sans IA** : exécutez **à nouveau** `supabase-livres.sql` dans le SQL Editor (il ajoute les thèmes des livres, sans rien effacer), puis renvoyez `index.html`, `sw.js`, `README.md` et `supabase-livres.sql` sur GitHub. Les thèmes des extraits ne sont plus proposés par l'IA.
 
 > **Novembre 2026 — application plus fiable** : renvoyez `index.html`, `sw.js`, `README.md` et le **nouveau fichier `supabase-2.118.0.js`** sur GitHub (les quatre ensemble : sans `supabase-2.118.0.js`, l'app ne démarre plus). Puis redéployez la fonction `lire-texte` (Supabase → Edge Functions → `lire-texte` → *Code* → collez le nouveau `supabase/functions/lire-texte/index.ts` → *Deploy*).
 > Ce qui change : l'app n'attend plus indéfiniment une connexion lente (délai maximum, message clair), démarre hors connexion, garde la saisie d'un extrait ou d'un mot si l'iPhone ferme l'app (texte seulement, pas les photos), ne crée plus de doublons quand on réessaie un enregistrement de plusieurs photos, et redemande la connexion quand la session a expiré sans effacer vos données.

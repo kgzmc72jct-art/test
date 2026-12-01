@@ -340,10 +340,7 @@
     </div>
   </div>
 
-  <div class="label-row">
-    <label for="fTags">Thèmes / tags (séparés par des virgules)</label>
-    <button class="small" id="btnTags" type="button">✨ Suggérer</button>
-  </div>
+  <label for="fTags">Thèmes / tags (séparés par des virgules)</label>
   <input id="fTags" list="tagsList" autocomplete="off" placeholder="ex. amour, temps, citation">
   <datalist id="tagsList"></datalist>
   <div class="suggest" id="tagSuggest"></div>
@@ -503,6 +500,7 @@
   <div class="word-title" id="bkTitle"></div>
   <button class="fiche-sub" id="bkAuthor" type="button"></button>
   <div id="bkStatus"></div>
+  <div class="tags" id="bkTags"></div>
   <div class="hint" id="bkInfo" style="margin-top:6px"></div>
   <div class="section-title">Ma note</div>
   <div class="stars-input" id="bkRate">
@@ -604,6 +602,10 @@
 
   <label for="bfAuthor">Écrivain</label>
   <input id="bfAuthor" list="authorsList" autocomplete="off" placeholder="ex. Marguerite Yourcenar">
+  <label for="bfTags">Thèmes / tags (séparés par des virgules)</label>
+  <input id="bfTags" list="bookTagsList" autocomplete="off" placeholder="ex. roman, policier, classique">
+  <datalist id="bookTagsList"></datalist>
+  <div class="suggest" id="bfTagChoices"></div>
   <div class="hint" id="bfHint" style="margin-top:4px">Le titre et le nom corrigés ici sont mis à jour dans tous les extraits et mots du livre.</div>
 
   <div class="two">
@@ -698,7 +700,7 @@
     <h3>📖 Ajouter un extrait</h3>
     <p>Touchez le bouton <b>+</b> en bas de l'écran, puis photographiez la page. L'IA lit le texte pour vous.</p>
     <p class="hint">Astuce : soulignez ou encadrez le passage au crayon, l'IA ne gardera que lui.</p>
-    <p>Complétez l'auteur, le livre et la page. <b>✨ Suggérer</b> propose des thèmes (tags) pour classer l'extrait.</p>
+    <p>Complétez l'auteur, le livre et la page, et ajoutez des thèmes (tags) pour classer l'extrait : les thèmes déjà utilisés sont proposés en un toucher.</p>
 
     <h3>🔤 Noter un mot</h3>
     <p>Dans l'onglet <b>Mots</b>, touchez <b>+</b> et tapez un mot découvert dans un livre. L'IA donne sa définition et sa langue.</p>
@@ -996,11 +998,6 @@ function startAI(photo) {
       if (done.length === pendingPhotos.length) {
         $('ocrStatus').textContent = failed.length ? '⚠️ ' + failed[0].aiError : '✓ Texte lu — pensez à le relire.';
         if (isJoined()) fillJoined();
-        // Suggestion automatique des thèmes (texte du formulaire, ou de la 1re photo lue si plusieurs)
-        const texte = $('textBlock').style.display === 'none'
-          ? (pendingPhotos.find((p) => p.text) || {}).text
-          : $('fText').value.trim();
-        runTagSuggest(texte);
       }
     });
 }
@@ -1129,7 +1126,7 @@ const MODES = {
   jeux: [['livre', '📖 Quel livre ?'], ['auteur', '✍️ Quel auteur ?'], ['definition', '🔤 Quelle définition ?']],
   extraits: [['author', 'Par auteur'], ['book', 'Par livre'], ['tags', 'Par thème'], ['recent', 'Récents']],
   mots: [['alpha', 'A → Z'], ['book', 'Par livre'], ['lang', 'Par langue'], ['recent', 'Récents']],
-  livres: [['statut', 'Par statut'], ['auteur', 'Par écrivain'], ['alpha', 'A → Z']],
+  livres: [['statut', 'Par statut'], ['auteur', 'Par écrivain'], ['tags', 'Par thème'], ['alpha', 'A → Z']],
 };
 const modes = { extraits: 'author', mots: 'alpha', jeux: 'livre', livres: 'statut' };
 let auteurs = [];       // écrivains (table « auteurs »)
@@ -1362,6 +1359,7 @@ function fillDatalists() {
   $('tagsList').innerHTML = opts(uniq(items.flatMap((i) => i.tags || [])));
   $('authorsList').innerHTML = opts(uniq([...auteurs.map((a) => a.name), ...(libMissing ? [...items, ...words].map((i) => i.author) : [])]));
   filterTitles('');
+  $('bookTagsList').innerHTML = opts(uniq(livres.flatMap((l) => l.tags || [])));
   $('wordTagsList').innerHTML = opts(uniq(words.flatMap((i) => i.tags || [])));
   $('langList').innerHTML = opts(uniq(['français', ...words.map((w) => w.language)]));
 }
@@ -1468,7 +1466,6 @@ $('fJoin').addEventListener('change', () => {
 $('ocrStatus').addEventListener('click', (e) => {
   if (e.target.id !== 'btnUseJoined') return;
   fillJoined(true);
-  runTagSuggest($('fText').value.trim());
 });
 
 function openForm(item, prefill) {
@@ -1498,12 +1495,14 @@ function openForm(item, prefill) {
   $('fText').value = item ? item.ocr_text || '' : '';
   $('liveHelp').open = !items.length;
   $('btnAi').style.display = sb ? '' : 'none';
-  $('btnTags').style.display = sb ? '' : 'none';
-  $('tagSuggest').innerHTML = '';
+  showTagChoices('fTags');
   showPreviews();
   updateTextBlock();
   openSheet('formSheet');
-  if (startDraft('formSheet', item && item.id)) toast(item ? 'Modification non enregistrée retrouvée' : 'Brouillon retrouvé (texte seulement : reprenez la photo)');
+  if (startDraft('formSheet', item && item.id)) {
+    showTagChoices('fTags');
+    toast(item ? 'Modification non enregistrée retrouvée' : 'Brouillon retrouvé (texte seulement : reprenez la photo)');
+  }
 }
 
 /* ---------- Brouillons : une saisie en cours survit si l'iPhone ferme l'app ----------
@@ -1850,7 +1849,7 @@ $('btnAi').addEventListener('click', async () => {
         photos[i].page = r.page;
         delete photos[i].aiError;
       }
-      if (photos === pendingPhotos) runTagSuggest(fillJoined(true));
+      if (photos === pendingPhotos) fillJoined(true);
     } catch (e) {
       $('ocrStatus').textContent = '⚠️ ' + e.message;
     }
@@ -1871,7 +1870,6 @@ $('btnAi').addEventListener('click', async () => {
     $('fText').value = r.texte;
     if (!$('fPage').value.trim() && r.page) $('fPage').value = r.page;
     $('ocrStatus').textContent = r.texte ? '✓ Texte lu — pensez à le relire.' : 'Aucun texte trouvé sur la photo.';
-    runTagSuggest(r.texte);
   } catch (e) {
     $('ocrStatus').textContent = '⚠️ ' + e.message;
   }
@@ -2221,7 +2219,7 @@ async function moveBio(oldKey, newKey, newName) {
 }
 
 // Colonnes « couverture » absentes (supabase-livres.sql pas réexécuté) : message clair
-const coverError = (e) => (/cover|back_/i.test((e && e.message) || '') ? new Error('photos de couverture pas encore activées : réexécutez supabase-livres.sql dans Supabase (voir README)') : e);
+const coverError = (e) => (/cover|back_|tags/i.test((e && e.message) || '') ? new Error('nouveautés des livres pas encore activées : réexécutez supabase-livres.sql dans Supabase (voir README)') : e);
 // Deux faces du livre : recto (couverture) et verso (4e de couverture)
 const SIDES = [
   { key: 'cover', path: 'cover_path', thumb: 'cover_thumb', id: 'Cover', name: 'Recto' },
@@ -2235,6 +2233,8 @@ async function mergeLivre(src, dst) {
   const fill = {};
   for (const f of ['year', 'started_on', 'finished_on', 'rating']) if (dst[f] == null && src[f] != null) fill[f] = src[f];
   if (!dst.review && src.review) fill.review = src.review;
+  const allTags = [...new Set([...(dst.tags || []), ...(src.tags || [])])];
+  if ((src.tags || []).length && allTags.length !== (dst.tags || []).length) fill.tags = allTags;
   // Photos : celles de src passent sur dst quand dst n'en a pas, sinon elles sont supprimées
   const dropPhotos = [];
   for (const sd of SIDES) {
@@ -2304,6 +2304,7 @@ async function saveLivre(l, f) {
   const a = await ensureAuteur(f.author);
   const auteur_id = a ? a.id : null;
   const meta = { year: f.year, status: f.status, started_on: f.started_on, finished_on: f.finished_on, rating: f.rating, review: f.review };
+  if (f.tags && (f.tags.length || (l && (l.tags || []).length))) meta.tags = f.tags;
   const twin = livres.find((x) => (!l || x.id !== l.id) && (x.auteur_id || null) === auteur_id && x.title_key === titleKey(f.title));
   if (twin) {
     if (!l) { toast('Ce livre est déjà dans votre bibliothèque'); return twin; }
@@ -2311,7 +2312,8 @@ async function saveLivre(l, f) {
     const oldAuteur = l.auteur_id;
     await mergeLivre(l, twin);
     // Les champs laissés vides n'effacent pas ce que l'autre fiche contenait déjà
-    const keep = Object.fromEntries(Object.entries(meta).filter(([, v]) => v != null && v !== ''));
+    const keep = Object.fromEntries(Object.entries(meta).filter(([, v]) => v != null && v !== '' && !(Array.isArray(v) && !v.length)));
+    if (keep.tags) keep.tags = [...new Set([...(livreById(twin.id) || twin).tags || [], ...keep.tags])];
     const before = livreById(twin.id) || twin;
     for (const sd of SIDES) {
       if (!f[sd.key]) continue;
@@ -2361,7 +2363,7 @@ async function updateLivre(l, fields) {
 function exportLivre(l) {
   const a = livreAuteur(l);
   return { title: l.title, author: a ? a.name : '', year: l.year, status: l.status, started_on: l.started_on,
-    finished_on: l.finished_on, rating: l.rating, review: l.review || '', created_at: l.created_at };
+    finished_on: l.finished_on, rating: l.rating, review: l.review || '', tags: l.tags || [], created_at: l.created_at };
 }
 
 async function importLivres(list) {
@@ -2375,6 +2377,10 @@ async function importLivres(list) {
     const fill = {};
     for (const f of ['year', 'started_on', 'finished_on', 'rating']) if (l[f] == null && b[f] != null) fill[f] = b[f];
     if (!l.review && b.review) fill.review = b.review;
+    if (Array.isArray(b.tags) && b.tags.length) {
+      const all = [...new Set([...(l.tags || []), ...b.tags.filter((t) => typeof t === 'string')])];
+      if (all.length !== (l.tags || []).length) fill.tags = all;
+    }
     if (!existed && STATUTS.some(([k]) => k === b.status)) fill.status = b.status;
     for (const sd of SIDES) {
       if (l[sd.path] || !b[sd.key]) continue;
@@ -2433,10 +2439,24 @@ function renderLivres() {
     return;
   }
   const q = norm($('search').value);
-  const list = livres.filter((l) => !q || norm([l.title, (livreAuteur(l) || {}).name, upAuthor((livreAuteur(l) || {}).name), l.year].join(' ')).includes(q));
+  const list = livres.filter((l) => !q || norm([l.title, (livreAuteur(l) || {}).name, upAuthor((livreAuteur(l) || {}).name), l.year, (l.tags || []).join(' ')].join(' ')).includes(q));
   if (!list.length) { main.innerHTML = '<div class="empty">Aucun résultat.</div>'; return; }
   const mode = modes.livres;
-  if (mode === 'alpha') {
+  if (mode === 'tags') {
+    // Un groupe par thème (un livre avec plusieurs thèmes apparaît dans chacun), puis ceux sans thème
+    const byTag = new Map();
+    for (const l of list) for (const t of (l.tags || []).length ? l.tags : ['']) {
+      if (!byTag.has(t)) byTag.set(t, []);
+      byTag.get(t).push(l);
+    }
+    main.innerHTML = [...byTag.keys()].sort((a, b) => (!a) - (!b) || collator.compare(a, b)).map((t) => {
+      const arr = byTag.get(t).sort(byTitle);
+      return `<details class="group" ${q ? 'open' : ''}>
+        <summary><span>${t ? '#' + esc(capTag(t)) : 'Sans thème'}</span><span class="count">${arr.length}</span></summary>
+        <div class="book">${arr.map((l) => bookRowHTML(l)).join('')}</div>
+      </details>`;
+    }).join('');
+  } else if (mode === 'alpha') {
     main.innerHTML = `<div style="margin-top:6px">${[...list].sort(byTitle).map((l) => bookRowHTML(l)).join('')}</div>`;
   } else if (mode === 'auteur') {
     const openAll = !!q;
@@ -2481,6 +2501,7 @@ function showBook(l) {
   $('bkAuthor').textContent = a ? upAuthor(a.name) : 'Écrivain non indiqué';
   $('bkAuthor').classList.toggle('linkable', !!a);
   $('bkStatus').innerHTML = `<span class="status-chip">${statutLabel(l.status)}</span>`;
+  $('bkTags').innerHTML = (l.tags || []).map((t) => `<span class="chip">#${esc(capTag(t))}</span>`).join('');
   $('bkInfo').textContent = [l.year && 'Paru en ' + l.year, l.started_on && 'Commencé le ' + formatDate(l.started_on),
     l.finished_on && 'Fini le ' + formatDate(l.finished_on)].filter(Boolean).join(' · ');
   showBookCover(l);
@@ -2729,6 +2750,8 @@ function openBookForm(l) {
   $('bfStart').value = l ? l.started_on || '' : '';
   $('bfEnd').value = l ? l.finished_on || '' : '';
   $('bfReview').value = l ? l.review || '' : '';
+  $('bfTags').value = l ? (l.tags || []).join(', ') : '';
+  showTagChoices('bfTags');
   setStars(l ? l.rating : null);
   for (const sd of SIDES) {
     bfPhoto[sd.key] = undefined;
@@ -2750,6 +2773,7 @@ $('bookFormSave').addEventListener('click', async () => {
     title, author: $('bfAuthor').value, year: y ? +y : null, status: $('bfStatus').value,
     started_on: $('bfStart').value || null, finished_on: $('bfEnd').value || null,
     rating: bfRating, review: $('bfReview').value.trim(), cover: bfPhoto.cover, back: bfPhoto.back,
+    tags: parseTags($('bfTags').value),
   };
   const btn = $('bookFormSave');
   btn.disabled = true;
@@ -2774,82 +2798,38 @@ $('bookFormSave').addEventListener('click', async () => {
   btn.textContent = 'Enregistrer';
 });
 
-async function suggestTagsWithAI(texte) {
-  const data = await callAI({
-    action: 'tags',
-    texte,
-    auteur: $('fAuthor').value.trim(),
-    livre: $('fTitle').value.trim(),
-    tags_existants: [...new Set(items.flatMap((i) => i.tags || []))],
+/* ---------- Thèmes (tags) des extraits et des livres : saisis à la main, sans IA ----------
+   Les thèmes déjà utilisés sont proposés sous le champ (les plus fréquents d'abord) : un toucher les ajoute. */
+const TAG_FIELDS = {
+  fTags: { box: 'tagSuggest', pool: () => items },
+  bfTags: { box: 'bfTagChoices', pool: () => livres },
+};
+function tagFrequencies(list) {
+  const n = new Map();
+  list.forEach((x) => (x.tags || []).forEach((t) => n.set(t, (n.get(t) || 0) + 1)));
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0])).map(([t]) => t);
+}
+function showTagChoices(inputId) {
+  const f = TAG_FIELDS[inputId];
+  const have = new Set(parseTags($(inputId).value).map(norm));
+  const rest = tagFrequencies(f.pool()).filter((t) => !have.has(norm(t))).slice(0, 24);
+  $(f.box).innerHTML = rest.length
+    ? '<span class="hint">Déjà utilisés :</span>' + rest.map((t) => `<button type="button" class="chip" data-add="${esc(t)}">+ ${esc(capTag(t))}</button>`).join('')
+    : '';
+}
+function addTag(inputId, t) {
+  const cur = parseTags($(inputId).value);
+  if (!cur.some((x) => norm(x) === norm(t))) cur.push(t);
+  $(inputId).value = cur.join(', ');
+  $(inputId).dispatchEvent(new Event('input')); // brouillon et propositions mis à jour
+}
+for (const [inputId, f] of Object.entries(TAG_FIELDS)) {
+  $(inputId).addEventListener('input', () => showTagChoices(inputId));
+  $(f.box).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-add]');
+    if (b) addTag(inputId, b.dataset.add);
   });
-  return Array.isArray(data.tags) ? data.tags : [];
 }
-
-// Affiche les suggestions absentes du champ ; un toucher les ajoute
-function showTagSuggestions(tags) {
-  const have = new Set(parseTags($('fTags').value).map(norm));
-  const rest = tags.filter((t) => !have.has(norm(t)));
-  $('tagSuggest').innerHTML = rest.length
-    ? rest.map((t) => `<button type="button" class="chip" data-add="${esc(t)}">+ ${esc(capTag(t))}</button>`).join('')
-      + (rest.length > 1 ? '<button type="button" class="chip" data-add-all>Tout ajouter</button>' : '')
-    : '<span class="hint">Aucun nouveau thème à suggérer.</span>';
-}
-
-function addTags(list) {
-  const cur = parseTags($('fTags').value);
-  const seen = new Set(cur.map(norm));
-  list.forEach((t) => { if (!seen.has(norm(t))) { cur.push(t); seen.add(norm(t)); } });
-  $('fTags').value = cur.join(', ');
-}
-
-// Lance une suggestion (bouton ou automatiquement après la lecture du texte)
-let tagBusy = false;
-async function runTagSuggest(texte) {
-  if (tagBusy || !texte || !sb) return;
-  tagBusy = true;
-  const btn = $('btnTags');
-  btn.disabled = true;
-  $('tagSuggest').innerHTML = '<span class="hint">✨ Recherche de thèmes…</span>';
-  try {
-    const tags = await suggestTagsWithAI(texte);
-    if ($('formSheet').classList.contains('open')) showTagSuggestions(tags);
-  } catch (e) {
-    $('tagSuggest').innerHTML = `<span class="hint">⚠️ ${esc(e.message)}</span>`;
-  }
-  btn.disabled = false;
-  tagBusy = false;
-}
-
-$('btnTags').addEventListener('click', async () => {
-  if (!canWrite() || tagBusy) return;
-  let texte = $('fText').value.trim();
-  if (!texte && !editing && pendingPhotos.length > 1) {
-    await Promise.all(pendingPhotos.map((p) => p.aiPromise));
-    texte = isJoined() ? $('fText').value.trim() : pendingPhotos[0].text || '';
-  }
-  if (!texte && pendingPhotos[0] && pendingPhotos[0].aiPromise) {
-    $('tagSuggest').innerHTML = '<span class="hint">✨ Attente de la lecture du texte…</span>';
-    await pendingPhotos[0].aiPromise;
-    texte = $('fText').value.trim();
-  }
-  if (!texte) { $('tagSuggest').innerHTML = ''; toast("Il faut d'abord le texte de l'extrait."); return; }
-  runTagSuggest(texte);
-});
-
-$('tagSuggest').addEventListener('click', (e) => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  if (b.hasAttribute('data-add-all')) {
-    addTags([...$('tagSuggest').querySelectorAll('[data-add]')].map((x) => x.dataset.add));
-    $('tagSuggest').innerHTML = '';
-  } else {
-    addTags([b.dataset.add]);
-    b.remove();
-    const left = $('tagSuggest').querySelectorAll('[data-add]').length;
-    if (left < 2) { const all = $('tagSuggest').querySelector('[data-add-all]'); if (all) all.remove(); }
-    if (!left) $('tagSuggest').innerHTML = '';
-  }
-});
 
 $('formCancel').addEventListener('click', () => { clearDraft('formSheet'); clearPreviews(); pendingPhotos = []; closeSheet('formSheet'); });
 
@@ -3782,7 +3762,7 @@ $('btnReport').addEventListener('click', openReport);
 $('reportClose').addEventListener('click', () => closeSheet('reportSheet'));
 
 /* ---------- Remarques des testeurs : e-mail prérempli ---------- */
-const APP_VERSION = 'v42'; // à garder identique au numéro de VERSION de sw.js
+const APP_VERSION = 'v43'; // à garder identique au numéro de VERSION de sw.js
 const FEEDBACK_EMAIL = (CFG.feedbackEmail || '').trim();
 if (!FEEDBACK_EMAIL) {
   $('feedbackRow').hidden = true;
