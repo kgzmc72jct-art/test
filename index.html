@@ -501,6 +501,7 @@
   <button class="fiche-sub" id="bkAuthor" type="button"></button>
   <div id="bkStatus"></div>
   <div class="tags" id="bkTags"></div>
+  <div class="hint" id="bkPays" style="margin-top:6px"></div>
   <div class="hint" id="bkInfo" style="margin-top:6px"></div>
   <div class="section-title">Ma note</div>
   <div class="stars-input" id="bkRate">
@@ -606,6 +607,10 @@
   <input id="bfTags" list="bookTagsList" autocomplete="off" placeholder="ex. roman, policier, classique">
   <datalist id="bookTagsList"></datalist>
   <div class="suggest" id="bfTagChoices"></div>
+  <label for="bfPays">Pays (un ou plusieurs, séparés par des virgules)</label>
+  <input id="bfPays" list="paysList" autocomplete="off" placeholder="ex. France, Russie">
+  <datalist id="paysList"></datalist>
+  <div class="suggest" id="bfPaysChoices"></div>
   <div class="hint" id="bfHint" style="margin-top:4px">Le titre et le nom corrigés ici sont mis à jour dans tous les extraits et mots du livre.</div>
 
   <div class="two">
@@ -1088,6 +1093,26 @@ const norm = (s) => (s || '').toString().normalize('NFD').replace(/[̀-ͯ]/g, ''
 const esc = (s) => (s || '').toString().replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const capTag = (t) => t ? t.charAt(0).toLocaleUpperCase('fr-FR') + t.slice(1) : t;
 const parseTags = (s) => [...new Set((s || '').split(',').map((t) => t.trim()).filter(Boolean))];
+// Pays d'un livre : orthographe de la liste quand le pays y figure (« france » → « France »), sans doublon
+const PAYS = ['Afghanistan', 'Afrique du Sud', 'Albanie', 'Algérie', 'Allemagne', 'Andorre', 'Angleterre', 'Angola', 'Arabie saoudite', 'Argentine', 'Arménie', 'Australie', 'Autriche', 'Azerbaïdjan',
+  'Bangladesh', 'Belgique', 'Bénin', 'Biélorussie', 'Birmanie', 'Bolivie', 'Bosnie-Herzégovine', 'Botswana', 'Brésil', 'Bulgarie', 'Burkina Faso', 'Cambodge', 'Cameroun', 'Canada', 'Cap-Vert',
+  'Chili', 'Chine', 'Chypre', 'Colombie', 'Comores', 'Congo', 'Corée du Nord', 'Corée du Sud', 'Costa Rica', "Côte d'Ivoire", 'Croatie', 'Cuba', 'Danemark', 'Écosse', 'Égypte',
+  'Émirats arabes unis', 'Équateur', 'Érythrée', 'Espagne', 'Estonie', 'États-Unis', 'Éthiopie', 'Finlande', 'France', 'Gabon', 'Géorgie', 'Ghana', 'Grèce', 'Guatemala', 'Guinée', 'Haïti',
+  'Honduras', 'Hongrie', 'Inde', 'Indonésie', 'Irak', 'Iran', 'Irlande', 'Islande', 'Israël', 'Italie', 'Jamaïque', 'Japon', 'Jordanie', 'Kazakhstan', 'Kenya', 'Kosovo', 'Koweït', 'Laos',
+  'Lettonie', 'Liban', 'Liberia', 'Libye', 'Lituanie', 'Luxembourg', 'Macédoine du Nord', 'Madagascar', 'Malaisie', 'Mali', 'Malte', 'Maroc', 'Maurice', 'Mauritanie', 'Mexique', 'Moldavie',
+  'Monaco', 'Mongolie', 'Monténégro', 'Mozambique', 'Namibie', 'Népal', 'Nicaragua', 'Niger', 'Nigeria', 'Norvège', 'Nouvelle-Zélande', 'Ouganda', 'Ouzbékistan', 'Pakistan', 'Palestine',
+  'Panama', 'Paraguay', 'Pays-Bas', 'Pays de Galles', 'Pérou', 'Philippines', 'Pologne', 'Portugal', 'Qatar', 'République centrafricaine', 'République démocratique du Congo',
+  'République dominicaine', 'République tchèque', 'Roumanie', 'Royaume-Uni', 'Russie', 'Rwanda', 'Salvador', 'Sénégal', 'Serbie', 'Sierra Leone', 'Singapour', 'Slovaquie', 'Slovénie',
+  'Somalie', 'Soudan', 'Sri Lanka', 'Suède', 'Suisse', 'Syrie', 'Tadjikistan', 'Taïwan', 'Tanzanie', 'Tchad', 'Thaïlande', 'Tibet', 'Togo', 'Tunisie', 'Turkménistan', 'Turquie', 'Ukraine',
+  'Uruguay', 'Vatican', 'Venezuela', 'Viêt Nam', 'Yémen', 'Zambie', 'Zimbabwe'];
+const parsePays = (s) => {
+  const out = new Map();
+  for (const p of parseTags(s)) {
+    const known = PAYS.find((x) => norm(x) === norm(p)) || livres.flatMap((l) => l.pays || []).find((x) => norm(x) === norm(p));
+    if (!out.has(norm(p))) out.set(norm(p), known || capTag(p));
+  }
+  return [...out.values()];
+};
 const collator = new Intl.Collator('fr', { sensitivity: 'base' });
 const time = (iso) => new Date(iso).getTime() || 0;
 
@@ -1126,7 +1151,7 @@ const MODES = {
   jeux: [['livre', '📖 Quel livre ?'], ['auteur', '✍️ Quel auteur ?'], ['definition', '🔤 Quelle définition ?'], ['mot', '🔎 Quel mot ?'], ['phrase', '✏️ Mot manquant']],
   extraits: [['author', 'Par auteur'], ['book', 'Par livre'], ['tags', 'Par thème'], ['recent', 'Récents']],
   mots: [['alpha', 'A → Z'], ['book', 'Par livre'], ['lang', 'Par langue'], ['recent', 'Récents']],
-  livres: [['statut', 'Par statut'], ['auteur', 'Par écrivain'], ['tags', 'Par thème'], ['alpha', 'A → Z']],
+  livres: [['statut', 'Par statut'], ['auteur', 'Par écrivain'], ['tags', 'Par thème'], ['pays', 'Par pays'], ['alpha', 'A → Z']],
 };
 const modes = { extraits: 'author', mots: 'alpha', jeux: 'livre', livres: 'statut' };
 let auteurs = [];       // écrivains (table « auteurs »)
@@ -1360,6 +1385,7 @@ function fillDatalists() {
   $('authorsList').innerHTML = opts(uniq([...auteurs.map((a) => a.name), ...(libMissing ? [...items, ...words].map((i) => i.author) : [])]));
   filterTitles('');
   $('bookTagsList').innerHTML = opts(uniq(livres.flatMap((l) => l.tags || [])));
+  $('paysList').innerHTML = opts(uniq([...PAYS, ...livres.flatMap((l) => l.pays || [])]));
   $('wordTagsList').innerHTML = opts(uniq(words.flatMap((i) => i.tags || [])));
   $('langList').innerHTML = opts(uniq(['français', ...words.map((w) => w.language)]));
 }
@@ -2283,7 +2309,7 @@ async function moveBio(oldKey, newKey, newName) {
 }
 
 // Colonnes « couverture » absentes (supabase-livres.sql pas réexécuté) : message clair
-const coverError = (e) => (/cover|back_|tags/i.test((e && e.message) || '') ? new Error('nouveautés des livres pas encore activées : réexécutez supabase-livres.sql dans Supabase (voir README)') : e);
+const coverError = (e) => (/cover|back_|tags|pays/i.test((e && e.message) || '') ? new Error('nouveautés des livres pas encore activées : réexécutez supabase-livres.sql dans Supabase (voir README)') : e);
 // Deux faces du livre : recto (couverture) et verso (4e de couverture)
 const SIDES = [
   { key: 'cover', path: 'cover_path', thumb: 'cover_thumb', id: 'Cover', name: 'Recto' },
@@ -2297,8 +2323,10 @@ async function mergeLivre(src, dst) {
   const fill = {};
   for (const f of ['year', 'started_on', 'finished_on', 'rating']) if (dst[f] == null && src[f] != null) fill[f] = src[f];
   if (!dst.review && src.review) fill.review = src.review;
-  const allTags = [...new Set([...(dst.tags || []), ...(src.tags || [])])];
-  if ((src.tags || []).length && allTags.length !== (dst.tags || []).length) fill.tags = allTags;
+  for (const k of ['tags', 'pays']) {
+    const all = [...new Set([...(dst[k] || []), ...(src[k] || [])])];
+    if ((src[k] || []).length && all.length !== (dst[k] || []).length) fill[k] = all;
+  }
   // Photos : celles de src passent sur dst quand dst n'en a pas, sinon elles sont supprimées
   const dropPhotos = [];
   for (const sd of SIDES) {
@@ -2369,6 +2397,7 @@ async function saveLivre(l, f) {
   const auteur_id = a ? a.id : null;
   const meta = { year: f.year, status: f.status, started_on: f.started_on, finished_on: f.finished_on, rating: f.rating, review: f.review };
   if (f.tags && (f.tags.length || (l && (l.tags || []).length))) meta.tags = f.tags;
+  if (f.pays && (f.pays.length || (l && (l.pays || []).length))) meta.pays = f.pays;
   const twin = livres.find((x) => (!l || x.id !== l.id) && (x.auteur_id || null) === auteur_id && x.title_key === titleKey(f.title));
   if (twin) {
     if (!l) { toast('Ce livre est déjà dans votre bibliothèque'); return twin; }
@@ -2378,6 +2407,7 @@ async function saveLivre(l, f) {
     // Les champs laissés vides n'effacent pas ce que l'autre fiche contenait déjà
     const keep = Object.fromEntries(Object.entries(meta).filter(([, v]) => v != null && v !== '' && !(Array.isArray(v) && !v.length)));
     if (keep.tags) keep.tags = [...new Set([...(livreById(twin.id) || twin).tags || [], ...keep.tags])];
+    if (keep.pays) keep.pays = [...new Set([...(livreById(twin.id) || twin).pays || [], ...keep.pays])];
     const before = livreById(twin.id) || twin;
     for (const sd of SIDES) {
       if (!f[sd.key]) continue;
@@ -2427,7 +2457,7 @@ async function updateLivre(l, fields) {
 function exportLivre(l) {
   const a = livreAuteur(l);
   return { title: l.title, author: a ? a.name : '', year: l.year, status: l.status, started_on: l.started_on,
-    finished_on: l.finished_on, rating: l.rating, review: l.review || '', tags: l.tags || [], created_at: l.created_at };
+    finished_on: l.finished_on, rating: l.rating, review: l.review || '', tags: l.tags || [], pays: l.pays || [], created_at: l.created_at };
 }
 
 async function importLivres(list) {
@@ -2441,9 +2471,10 @@ async function importLivres(list) {
     const fill = {};
     for (const f of ['year', 'started_on', 'finished_on', 'rating']) if (l[f] == null && b[f] != null) fill[f] = b[f];
     if (!l.review && b.review) fill.review = b.review;
-    if (Array.isArray(b.tags) && b.tags.length) {
-      const all = [...new Set([...(l.tags || []), ...b.tags.filter((t) => typeof t === 'string')])];
-      if (all.length !== (l.tags || []).length) fill.tags = all;
+    for (const k of ['tags', 'pays']) {
+      if (!Array.isArray(b[k]) || !b[k].length) continue;
+      const all = [...new Set([...(l[k] || []), ...b[k].filter((t) => typeof t === 'string')])];
+      if (all.length !== (l[k] || []).length) fill[k] = all;
     }
     if (!existed && STATUTS.some(([k]) => k === b.status)) fill.status = b.status;
     for (const sd of SIDES) {
@@ -2503,20 +2534,21 @@ function renderLivres() {
     return;
   }
   const q = norm($('search').value);
-  const list = livres.filter((l) => !q || norm([l.title, (livreAuteur(l) || {}).name, upAuthor((livreAuteur(l) || {}).name), l.year, (l.tags || []).join(' ')].join(' ')).includes(q));
+  const list = livres.filter((l) => !q || norm([l.title, (livreAuteur(l) || {}).name, upAuthor((livreAuteur(l) || {}).name), l.year, (l.tags || []).join(' '), (l.pays || []).join(' ')].join(' ')).includes(q));
   if (!list.length) { main.innerHTML = '<div class="empty">Aucun résultat.</div>'; return; }
   const mode = modes.livres;
-  if (mode === 'tags') {
-    // Un groupe par thème (un livre avec plusieurs thèmes apparaît dans chacun), puis ceux sans thème
+  if (mode === 'tags' || mode === 'pays') {
+    // Un groupe par thème ou par pays (un livre avec plusieurs thèmes ou pays apparaît dans chacun), puis ceux sans
+    const field = mode;
     const byTag = new Map();
-    for (const l of list) for (const t of (l.tags || []).length ? l.tags : ['']) {
+    for (const l of list) for (const t of (l[field] || []).length ? l[field] : ['']) {
       if (!byTag.has(t)) byTag.set(t, []);
       byTag.get(t).push(l);
     }
     main.innerHTML = [...byTag.keys()].sort((a, b) => (!a) - (!b) || collator.compare(a, b)).map((t) => {
       const arr = byTag.get(t).sort(byTitle);
       return `<details class="group" ${q ? 'open' : ''}>
-        <summary><span>${t ? '#' + esc(capTag(t)) : 'Sans thème'}</span><span class="count">${arr.length}</span></summary>
+        <summary><span>${field === 'pays' ? (t ? '🌍 ' + esc(t) : 'Sans pays') : t ? '#' + esc(capTag(t)) : 'Sans thème'}</span><span class="count">${arr.length}</span></summary>
         <div class="book">${arr.map((l) => bookRowHTML(l)).join('')}</div>
       </details>`;
     }).join('');
@@ -2566,6 +2598,7 @@ function showBook(l) {
   $('bkAuthor').classList.toggle('linkable', !!a);
   $('bkStatus').innerHTML = `<span class="status-chip">${statutLabel(l.status)}</span>`;
   $('bkTags').innerHTML = (l.tags || []).map((t) => `<span class="chip">#${esc(capTag(t))}</span>`).join('');
+  $('bkPays').textContent = (l.pays || []).length ? '🌍 ' + l.pays.join(' · ') : '';
   $('bkInfo').textContent = [l.year && 'Paru en ' + l.year, l.started_on && 'Commencé le ' + formatDate(l.started_on),
     l.finished_on && 'Fini le ' + formatDate(l.finished_on)].filter(Boolean).join(' · ');
   showBookCover(l);
@@ -2816,6 +2849,8 @@ function openBookForm(l) {
   $('bfReview').value = l ? l.review || '' : '';
   $('bfTags').value = l ? (l.tags || []).join(', ') : '';
   showTagChoices('bfTags');
+  $('bfPays').value = l ? (l.pays || []).join(', ') : '';
+  showTagChoices('bfPays');
   setStars(l ? l.rating : null);
   for (const sd of SIDES) {
     bfPhoto[sd.key] = undefined;
@@ -2838,6 +2873,7 @@ $('bookFormSave').addEventListener('click', async () => {
     started_on: $('bfStart').value || null, finished_on: $('bfEnd').value || null,
     rating: bfRating, review: $('bfReview').value.trim(), cover: bfPhoto.cover, back: bfPhoto.back,
     tags: parseTags($('bfTags').value),
+    pays: parsePays($('bfPays').value),
   };
   const btn = $('bookFormSave');
   btn.disabled = true;
@@ -2867,16 +2903,17 @@ $('bookFormSave').addEventListener('click', async () => {
 const TAG_FIELDS = {
   fTags: { box: 'tagSuggest', pool: () => items },
   bfTags: { box: 'bfTagChoices', pool: () => livres },
+  bfPays: { box: 'bfPaysChoices', pool: () => livres, field: 'pays' },
 };
-function tagFrequencies(list) {
+function tagFrequencies(list, field = 'tags') {
   const n = new Map();
-  list.forEach((x) => (x.tags || []).forEach((t) => n.set(t, (n.get(t) || 0) + 1)));
+  list.forEach((x) => (x[field] || []).forEach((t) => n.set(t, (n.get(t) || 0) + 1)));
   return [...n.entries()].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0])).map(([t]) => t);
 }
 function showTagChoices(inputId) {
   const f = TAG_FIELDS[inputId];
   const have = new Set(parseTags($(inputId).value).map(norm));
-  const rest = tagFrequencies(f.pool()).filter((t) => !have.has(norm(t))).slice(0, 24);
+  const rest = tagFrequencies(f.pool(), f.field).filter((t) => !have.has(norm(t))).slice(0, 24);
   $(f.box).innerHTML = rest.length
     ? '<span class="hint">Déjà utilisés :</span>' + rest.map((t) => `<button type="button" class="chip" data-add="${esc(t)}">+ ${esc(capTag(t))}</button>`).join('')
     : '';
@@ -3826,7 +3863,7 @@ $('btnReport').addEventListener('click', openReport);
 $('reportClose').addEventListener('click', () => closeSheet('reportSheet'));
 
 /* ---------- Remarques des testeurs : e-mail prérempli ---------- */
-const APP_VERSION = 'v45'; // à garder identique au numéro de VERSION de sw.js
+const APP_VERSION = 'v46'; // à garder identique au numéro de VERSION de sw.js
 const FEEDBACK_EMAIL = (CFG.feedbackEmail || '').trim();
 if (!FEEDBACK_EMAIL) {
   $('feedbackRow').hidden = true;

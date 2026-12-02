@@ -1,5 +1,5 @@
 // Incrémenter VERSION à chaque mise à jour de l'application
-const VERSION = 'extraits-v45';
+const VERSION = 'extraits-v46';
 // Tous ces fichiers doivent exister sur le site : s'il en manque un, la mise à jour hors connexion échoue
 const FILES = ['./', './index.html', './config.js', './supabase-2.118.0.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 // Connexion lente : au-delà de ce délai, la version enregistrée sur le téléphone s'affiche

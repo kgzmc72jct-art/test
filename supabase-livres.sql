@@ -42,6 +42,8 @@ alter table public.livres add column if not exists back_path   text;
 alter table public.livres add column if not exists back_thumb  text;
 -- Thèmes / tags du livre (saisis à la main)
 alter table public.livres add column if not exists tags text[] not null default '{}';
+-- Pays du livre (un ou plusieurs)
+alter table public.livres add column if not exists pays text[] not null default '{}';
 
 -- Un même titre n'existe qu'une fois par écrivain (et une fois sans écrivain)
 create unique index if not exists livres_titre_auteur on public.livres (user_id, auteur_id, title_key) where auteur_id is not null;

@@ -121,6 +121,8 @@ Pour retirer le rôle : `delete from public.admins;` dans le SQL Editor.
 
 ## Mettre à jour l'app
 
+> **Décembre 2026 — pays des livres** (un ou plusieurs par livre, classement « Par pays » dans l'onglet Livres) : exécutez **à nouveau** `supabase-livres.sql` dans le SQL Editor (il ajoute le pays des livres, sans rien effacer), puis renvoyez `index.html`, `sw.js`, `README.md` et `supabase-livres.sql` sur GitHub.
+
 > **Décembre 2026 — jeu « Mot manquant »** (compléter une phrase d'un extrait par son dernier mot, parmi 4) : exécutez de nouveau `supabase-jeux.sql` dans le SQL Editor de Supabase (il autorise le nouveau jeu, sans rien effacer), puis renvoyez `index.html`, `sw.js`, `README.md` et `supabase-jeux.sql` sur GitHub.
 
 > **Décembre 2026 — jeu « Quel mot ? »** (retrouver un mot à partir de sa définition) : exécutez de nouveau `supabase-jeux.sql` dans le SQL Editor de Supabase (il autorise le nouveau jeu, sans rien effacer), puis renvoyez `index.html`, `sw.js`, `README.md` et `supabase-jeux.sql` sur GitHub.
