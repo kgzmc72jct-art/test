@@ -1123,7 +1123,7 @@ let wordsMissing = false; // table « mots » pas encore créée dans Supabase
 let tab = 'extraits';   // onglet affiché : 'extraits' ou 'mots'
 try { const t = localStorage.getItem('tab'); if (t === 'mots' || t === 'jeux' || t === 'livres') tab = t; } catch (e) { /* ignoré */ }
 const MODES = {
-  jeux: [['livre', '📖 Quel livre ?'], ['auteur', '✍️ Quel auteur ?'], ['definition', '🔤 Quelle définition ?']],
+  jeux: [['livre', '📖 Quel livre ?'], ['auteur', '✍️ Quel auteur ?'], ['definition', '🔤 Quelle définition ?'], ['mot', '🔎 Quel mot ?']],
   extraits: [['author', 'Par auteur'], ['book', 'Par livre'], ['tags', 'Par thème'], ['recent', 'Récents']],
   mots: [['alpha', 'A → Z'], ['book', 'Par livre'], ['lang', 'Par langue'], ['recent', 'Récents']],
   livres: [['statut', 'Par statut'], ['auteur', 'Par écrivain'], ['tags', 'Par thème'], ['alpha', 'A → Z']],
@@ -1555,8 +1555,9 @@ const games = {
   livre: { deck: [], q: null },
   auteur: { deck: [], q: null },
   definition: { deck: [], q: null },
+  mot: { deck: [], q: null },
 };
-const GAME_NAMES = { livre: '« Quel livre ? »', auteur: '« Quel auteur ? »', definition: '« Quelle définition ? »' };
+const GAME_NAMES = { livre: '« Quel livre ? »', auteur: '« Quel auteur ? »', definition: '« Quelle définition ? »', mot: '« Quel mot ? »' };
 const PER_DAY = 5;     // questions par jour et par jeu
 const JEUX = 'jeux';   // table Supabase (voir supabase-jeux.sql)
 // Parties enregistrées : { uid, rows: [{ game, points, played_on }] } ; null = pas encore chargées
@@ -1669,6 +1670,17 @@ function newQuestion(kind) {
     if (!others.length) return null;
     return { kind, item: b, masked: maskBio(b), opts: shuffle([right, ...others]).map((a) => ({ key: a.key, label: a.name, sub: '' })), answer: right.key, picked: null };
   }
+  if (kind === 'mot') {
+    const pool = wordPool();
+    const distinct = new Map(pool.map((w) => [norm(w.word), w]));
+    if (distinct.size < 2) return null;
+    const w = nextFromDeck(g, pool);
+    const rightKey = norm(w.word);
+    const others = shuffle([...distinct.entries()].filter(([k]) => k !== rightKey)).slice(0, 3);
+    return { kind, item: w, masked: cleanDef(w),
+      opts: shuffle([[rightKey, w], ...others]).map(([k, x]) => ({ key: k, label: x.word.trim(), sub: '' })),
+      answer: rightKey, picked: null };
+  }
   const pool = wordPool();
   const distinct = new Map(pool.map((w) => [norm(cleanDef(w)), w]));
   if (distinct.size < 2) return null;
@@ -1719,7 +1731,7 @@ function renderGame() {
   const head = `<div class="game-score"><span>🏆 Score total : <b>${totalScore()}</b> points</span><span>Aujourd'hui : ${done.length} / ${PER_DAY}</span></div>`;
 
   // Question gardée telle quelle si les données sont rechargées en arrière-plan
-  if (g.q && !(g.q.kind === 'definition' ? words : g.q.kind === 'auteur' ? gameStats.bios : items).some((x) => x.id === g.q.item.id)) g.q = null;
+  if (g.q && !(g.q.kind === 'definition' || g.q.kind === 'mot' ? words : g.q.kind === 'auteur' ? gameStats.bios : items).some((x) => x.id === g.q.item.id)) g.q = null;
   if (!g.q && left <= 0) {
     const pts = done.reduce((n, r) => n + r.points, 0);
     const others = MODES.jeux.map(([m]) => m).filter((m) => m !== kind && (m !== 'auteur' || jeuAuteurOuvert()))
@@ -1738,6 +1750,8 @@ function renderGame() {
       ? 'Pour jouer, il faut des extraits (avec leur texte) d\'au moins <b>2 livres différents</b>.'
       : kind === 'auteur'
       ? 'Ce jeu utilise les <b>bios d\'auteurs que vous avez validées</b>. Ouvrez un extrait, touchez <b>👤 Bio de l\'auteur</b> puis <b>✅ Valider</b> : chaque bio validée devient une question.'
+      : kind === 'mot'
+      ? 'Pour jouer, il faut au moins <b>2 mots différents</b> avec une définition.'
       : 'Pour jouer, il faut au moins <b>2 mots</b> avec une définition.'}</p></div></div>`;
     return;
   }
@@ -1748,6 +1762,8 @@ function renderGame() {
     ? `<div class="game-q">${qnum} · De quel livre vient cet extrait ?</div><div class="quote">${esc(shortText(it.ocr_text))}</div>`
     : kind === 'auteur'
     ? `<div class="game-q">${qnum} · De quel auteur est-ce la biographie ?</div><div class="note bio">${esc(answered ? it.bio : q.masked)}</div>`
+    : kind === 'mot'
+    ? `<div class="game-q">${qnum} · Quel mot correspond à cette définition ?</div><div class="note">${esc(q.masked)}</div>${isFrench(it.language) ? '' : `<div class="hint">(mot en ${esc(it.language)})</div>`}`
     : `<div class="game-q">Question ${done.length + (answered ? 0 : 1)} / ${PER_DAY} · Que veut dire ce mot ?</div><div class="game-word">${esc(it.word)}</div>${isFrench(it.language) ? '' : `<div class="hint">(${esc(it.language)})</div>`}`;
   const opts = q.opts.map((o, i) => {
     const cls = !answered ? '' : o.key === q.answer ? 'right' : o.key === q.picked ? 'wrong' : '';
@@ -1760,6 +1776,8 @@ function renderGame() {
       ? `« ${esc(it.title)} »${it.author ? ', ' + esc(upAuthor(it.author)) : ''}${it.page ? ', p. ' + esc(it.page) : ''}`
       : kind === 'auteur'
       ? `C'était ${esc(it.author)}.`
+      : kind === 'mot'
+      ? `C'était « ${esc(it.word)} »${it.author ? ' (lu chez ' + esc(upAuthor(it.author)) + (it.title ? ', « ' + esc(it.title) + ' »' : '') + ')' : ''}.`
       : `${esc(it.word)} : ${esc(it.definition)}`;
     feedback = `<div class="game-feedback">${good ? '✅ Bravo ! +3 points' : '❌ Raté… −3 points'}</div><p class="hint" style="font-size:14px">${extra}</p>
       <div class="actions"><button class="primary" data-game="next">${left > 0 ? 'Question suivante ›' : 'Voir le bilan du jour'}</button></div>`;
@@ -3762,7 +3780,7 @@ $('btnReport').addEventListener('click', openReport);
 $('reportClose').addEventListener('click', () => closeSheet('reportSheet'));
 
 /* ---------- Remarques des testeurs : e-mail prérempli ---------- */
-const APP_VERSION = 'v43'; // à garder identique au numéro de VERSION de sw.js
+const APP_VERSION = 'v44'; // à garder identique au numéro de VERSION de sw.js
 const FEEDBACK_EMAIL = (CFG.feedbackEmail || '').trim();
 if (!FEEDBACK_EMAIL) {
   $('feedbackRow').hidden = true;

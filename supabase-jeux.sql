@@ -1,4 +1,4 @@
--- Jeux (« Quel livre ? », « Quel auteur ? », « Quelle définition ? ») : score et limite de 5 questions par jour et par jeu
+-- Jeux (« Quel livre ? », « Quel auteur ? », « Quelle définition ? », « Quel mot ? ») : score et limite de 5 questions par jour et par jeu
 -- À coller dans Supabase → SQL Editor → New query → Run.
 -- Sans risque : ne modifie ni les extraits ni les mots, et peut être exécuté plusieurs fois.
 
@@ -13,9 +13,9 @@ create table if not exists public.jeux (
   created_at timestamptz not null default now()
 );
 
--- Jeux autorisés (« auteur » ajouté en novembre 2026)
+-- Jeux autorisés (« auteur » ajouté en novembre 2026, « mot » en décembre 2026)
 alter table public.jeux drop constraint if exists jeux_game_check;
-alter table public.jeux add constraint jeux_game_check check (game in ('livre', 'auteur', 'definition'));
+alter table public.jeux add constraint jeux_game_check check (game in ('livre', 'auteur', 'definition', 'mot'));
 
 create index if not exists jeux_user_idx on public.jeux (user_id, played_on);
 

@@ -121,6 +121,8 @@ Pour retirer le rôle : `delete from public.admins;` dans le SQL Editor.
 
 ## Mettre à jour l'app
 
+> **Décembre 2026 — jeu « Quel mot ? »** (retrouver un mot à partir de sa définition) : exécutez de nouveau `supabase-jeux.sql` dans le SQL Editor de Supabase (il autorise le nouveau jeu, sans rien effacer), puis renvoyez `index.html`, `sw.js`, `README.md` et `supabase-jeux.sql` sur GitHub.
+
 > **Novembre 2026 — thèmes des livres, sans IA** : exécutez **à nouveau** `supabase-livres.sql` dans le SQL Editor (il ajoute les thèmes des livres, sans rien effacer), puis renvoyez `index.html`, `sw.js`, `README.md` et `supabase-livres.sql` sur GitHub. Les thèmes des extraits ne sont plus proposés par l'IA.
 
 > **Novembre 2026 — application plus fiable** : renvoyez `index.html`, `sw.js`, `README.md` et le **nouveau fichier `supabase-2.118.0.js`** sur GitHub (les quatre ensemble : sans `supabase-2.118.0.js`, l'app ne démarre plus). Puis redéployez la fonction `lire-texte` (Supabase → Edge Functions → `lire-texte` → *Code* → collez le nouveau `supabase/functions/lire-texte/index.ts` → *Deploy*).
