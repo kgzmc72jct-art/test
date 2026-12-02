@@ -1123,7 +1123,7 @@ let wordsMissing = false; // table « mots » pas encore créée dans Supabase
 let tab = 'extraits';   // onglet affiché : 'extraits' ou 'mots'
 try { const t = localStorage.getItem('tab'); if (t === 'mots' || t === 'jeux' || t === 'livres') tab = t; } catch (e) { /* ignoré */ }
 const MODES = {
-  jeux: [['livre', '📖 Quel livre ?'], ['auteur', '✍️ Quel auteur ?'], ['definition', '🔤 Quelle définition ?'], ['mot', '🔎 Quel mot ?']],
+  jeux: [['livre', '📖 Quel livre ?'], ['auteur', '✍️ Quel auteur ?'], ['definition', '🔤 Quelle définition ?'], ['mot', '🔎 Quel mot ?'], ['phrase', '✏️ Mot manquant']],
   extraits: [['author', 'Par auteur'], ['book', 'Par livre'], ['tags', 'Par thème'], ['recent', 'Récents']],
   mots: [['alpha', 'A → Z'], ['book', 'Par livre'], ['lang', 'Par langue'], ['recent', 'Récents']],
   livres: [['statut', 'Par statut'], ['auteur', 'Par écrivain'], ['tags', 'Par thème'], ['alpha', 'A → Z']],
@@ -1556,8 +1556,9 @@ const games = {
   auteur: { deck: [], q: null },
   definition: { deck: [], q: null },
   mot: { deck: [], q: null },
+  phrase: { deck: [], q: null },
 };
-const GAME_NAMES = { livre: '« Quel livre ? »', auteur: '« Quel auteur ? »', definition: '« Quelle définition ? »', mot: '« Quel mot ? »' };
+const GAME_NAMES = { livre: '« Quel livre ? »', auteur: '« Quel auteur ? »', definition: '« Quelle définition ? »', mot: '« Quel mot ? »', phrase: '« Mot manquant »' };
 const PER_DAY = 5;     // questions par jour et par jeu
 const JEUX = 'jeux';   // table Supabase (voir supabase-jeux.sql)
 // Parties enregistrées : { uid, rows: [{ game, points, played_on }] } ; null = pas encore chargées
@@ -1636,6 +1637,27 @@ function maskBio(b) {
     return (m ? m[0] : '') + '…';
   });
 }
+// « Mot manquant » : phrases des extraits dont le dernier mot peut être caché
+// Une phrase convient si elle a au moins 6 mots (et pas plus de 60) et finit par un mot d'au moins 4 lettres en minuscules.
+function phraseCandidates(it) {
+  const text = (it.ocr_text || '').replace(/\s+/g, ' ').trim();
+  const out = [];
+  for (const m of text.matchAll(/[^.!?…]+[.!?…]+[»"”)\s]*/gu)) {
+    const sent = m[0].trim();
+    const words = sent.split(' ').length;
+    if (words < 6 || words > 60) continue;
+    // Dernier mot en minuscules (pas de nom propre, qui se reconnaîtrait tout de suite), pas un mot composé
+    const r = sent.match(/^(.*[^\p{L}-])(\p{Ll}\p{L}{3,})([\s»"”’)]*[.!?…]+[\s»"”)]*)$/su);
+    if (r) out.push({ before: r[1], word: r[2], after: r[3] });
+  }
+  return out;
+}
+// Mots des extraits servant de mauvaises réponses (sans les noms propres, au moins 4 lettres)
+function phraseWordPool() {
+  const pool = new Map();
+  for (const it of items) for (const w of (it.ocr_text || '').match(/\p{Ll}[\p{L}]{3,}/gu) || []) if (!pool.has(norm(w))) pool.set(norm(w), w);
+  return pool;
+}
 function wordPool() {
   return words.filter((w) => w.word && (w.definition || '').trim());
 }
@@ -1669,6 +1691,24 @@ function newQuestion(kind) {
     const others = shuffle([...authors.values()].filter((a) => a.key !== right.key)).slice(0, 3);
     if (!others.length) return null;
     return { kind, item: b, masked: maskBio(b), opts: shuffle([right, ...others]).map((a) => ({ key: a.key, label: a.name, sub: '' })), answer: right.key, picked: null };
+  }
+  if (kind === 'phrase') {
+    const eligible = items.filter((i) => phraseCandidates(i).length);
+    if (!eligible.length) return null;
+    const pool = phraseWordPool();
+    const it = nextFromDeck(g, eligible);
+    const c = shuffle(phraseCandidates(it))[0];
+    const rightKey = norm(c.word);
+    // Pas de mot déjà présent dans la phrase affichée
+    const shown = new Set((c.before.match(/\p{L}+/gu) || []).map(norm));
+    const others = [...pool.entries()].filter(([k]) => k !== rightKey && !shown.has(k));
+    if (others.length < 3) return null;
+    // De préférence des mots de longueur proche, pour que la réponse ne saute pas aux yeux
+    const near = shuffle(others.filter(([, w]) => Math.abs(w.length - c.word.length) <= 3));
+    const picks = [...near, ...shuffle(others)].filter(([k], i, a) => a.findIndex(([k2]) => k2 === k) === i).slice(0, 3);
+    return { kind, item: it, before: c.before, after: c.after,
+      opts: shuffle([[rightKey, c.word], ...picks]).map(([k, w]) => ({ key: k, label: w, sub: '' })),
+      answer: rightKey, picked: null };
   }
   if (kind === 'mot') {
     const pool = wordPool();
@@ -1752,6 +1792,8 @@ function renderGame() {
       ? 'Ce jeu utilise les <b>bios d\'auteurs que vous avez validées</b>. Ouvrez un extrait, touchez <b>👤 Bio de l\'auteur</b> puis <b>✅ Valider</b> : chaque bio validée devient une question.'
       : kind === 'mot'
       ? 'Pour jouer, il faut au moins <b>2 mots différents</b> avec une définition.'
+      : kind === 'phrase'
+      ? 'Pour jouer, il faut des extraits dont le texte contient des <b>phrases complètes</b> (au moins 6 mots, terminées par un point).'
       : 'Pour jouer, il faut au moins <b>2 mots</b> avec une définition.'}</p></div></div>`;
     return;
   }
@@ -1762,6 +1804,8 @@ function renderGame() {
     ? `<div class="game-q">${qnum} · De quel livre vient cet extrait ?</div><div class="quote">${esc(shortText(it.ocr_text))}</div>`
     : kind === 'auteur'
     ? `<div class="game-q">${qnum} · De quel auteur est-ce la biographie ?</div><div class="note bio">${esc(answered ? it.bio : q.masked)}</div>`
+    : kind === 'phrase'
+    ? `<div class="game-q">${qnum} · Quel mot termine cette phrase ?</div><div class="quote">${esc(q.before)}<b>${answered ? esc(q.opts.find((o) => o.key === q.answer).label) : '…'}</b>${esc(q.after)}</div>`
     : kind === 'mot'
     ? `<div class="game-q">${qnum} · Quel mot correspond à cette définition ?</div><div class="note">${esc(q.masked)}</div>${isFrench(it.language) ? '' : `<div class="hint">(mot en ${esc(it.language)})</div>`}`
     : `<div class="game-q">Question ${done.length + (answered ? 0 : 1)} / ${PER_DAY} · Que veut dire ce mot ?</div><div class="game-word">${esc(it.word)}</div>${isFrench(it.language) ? '' : `<div class="hint">(${esc(it.language)})</div>`}`;
@@ -1776,6 +1820,8 @@ function renderGame() {
       ? `« ${esc(it.title)} »${it.author ? ', ' + esc(upAuthor(it.author)) : ''}${it.page ? ', p. ' + esc(it.page) : ''}`
       : kind === 'auteur'
       ? `C'était ${esc(it.author)}.`
+      : kind === 'phrase'
+      ? `${it.title ? '« ' + esc(it.title) + ' »' : 'Extrait'}${it.author ? ', ' + esc(upAuthor(it.author)) : ''}${it.page ? ', p. ' + esc(it.page) : ''}`
       : kind === 'mot'
       ? `C'était « ${esc(it.word)} »${it.author ? ' (lu chez ' + esc(upAuthor(it.author)) + (it.title ? ', « ' + esc(it.title) + ' »' : '') + ')' : ''}.`
       : `${esc(it.word)} : ${esc(it.definition)}`;
@@ -3780,7 +3826,7 @@ $('btnReport').addEventListener('click', openReport);
 $('reportClose').addEventListener('click', () => closeSheet('reportSheet'));
 
 /* ---------- Remarques des testeurs : e-mail prérempli ---------- */
-const APP_VERSION = 'v44'; // à garder identique au numéro de VERSION de sw.js
+const APP_VERSION = 'v45'; // à garder identique au numéro de VERSION de sw.js
 const FEEDBACK_EMAIL = (CFG.feedbackEmail || '').trim();
 if (!FEEDBACK_EMAIL) {
   $('feedbackRow').hidden = true;
